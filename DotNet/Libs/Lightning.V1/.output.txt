@@ -1,0 +1,216 @@
+MSBuild version 17.8.43+f0cbb1397 for .NET
+  Determining projects to restore...
+  All projects are up-to-date for restore.
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Exceptions.cs(26,13): warning SYSLIB0051: 'Exception.Exception(SerializationInfo, StreamingContext)' is obsolete: 'This API supports obsolete formatter-based serialization. It should not be called or extended by application code.' (https://aka.ms/dotnet-warnings/SYSLIB0051) [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/QuickList.cs(843,25): warning CS8618: Non-nullable field 'Prev' must contain a non-null value when exiting constructor. Consider declaring the field as nullable. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/QuickList.cs(844,25): warning CS8618: Non-nullable field 'Next' must contain a non-null value when exiting constructor. Consider declaring the field as nullable. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/QuickList.cs(845,22): warning CS8618: Non-nullable field 'Value' must contain a non-null value when exiting constructor. Consider declaring the field as nullable. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/QuickList.cs(1062,22): warning CS8618: Non-nullable field 'Key' must contain a non-null value when exiting constructor. Consider declaring the field as nullable. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/QuickList.cs(1063,22): warning CS8618: Non-nullable field 'Value' must contain a non-null value when exiting constructor. Consider declaring the field as nullable. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/SentinelObject.cs(9,12): warning CS8618: Non-nullable field 'Tag' must contain a non-null value when exiting constructor. Consider declaring the field as nullable. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/HexHash.cs(25,21): warning CS8602: Dereference of a possibly null reference. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/HexHash.cs(26,27): warning CS8600: Converting null literal or possible null value to non-nullable type. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/HexHash.cs(29,20): warning CS8603: Possible null reference return. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/QuickList.cs(1068,21): warning CS8602: Dereference of a possibly null reference. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/QuickList.cs(1080,21): warning CS8602: Dereference of a possibly null reference. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/QuickList.cs(1097,21): warning CS8602: Dereference of a possibly null reference. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/QuickList.cs(869,41): warning CS8602: Dereference of a possibly null reference. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/QuickList.cs(1116,25): warning CS8602: Dereference of a possibly null reference. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/QuickList.cs(1130,25): warning CS8602: Dereference of a possibly null reference. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/QuickList.cs(896,40): warning CS8601: Possible null reference assignment. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/QuickList.cs(899,31): warning CS8601: Possible null reference assignment. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/QuickList.cs(909,38): warning CS8625: Cannot convert null literal to non-nullable reference type. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/QuickList.cs(910,30): warning CS8625: Cannot convert null literal to non-nullable reference type. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/QuickList.cs(925,38): warning CS8625: Cannot convert null literal to non-nullable reference type. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/QuickList.cs(926,30): warning CS8625: Cannot convert null literal to non-nullable reference type. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/LoadTreeFromType.cs(40,27): warning CS8600: Converting null literal or possible null value to non-nullable type. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/SerializeJsonMulti.cs(32,33): warning CS8600: Converting null literal or possible null value to non-nullable type. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/SerializeJsonMulti.cs(33,35): warning CS8600: Converting null literal or possible null value to non-nullable type. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/SerializeJsonMulti.cs(35,51): warning CS8603: Possible null reference return. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/SerializeJsonMulti.cs(42,38): warning CS8604: Possible null reference argument for parameter 'typeName' in 'Type? Type.GetType(string typeName)'. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/SerializeJsonMulti.cs(42,25): warning CS8600: Converting null literal or possible null value to non-nullable type. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/SerializeJsonMulti.cs(56,26): warning CS8600: Converting null literal or possible null value to non-nullable type. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/SerializeJsonMulti.cs(63,20): warning CS8603: Possible null reference return. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/QuickList.cs(986,20): warning CS8603: Possible null reference return. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/QuickList.cs(113,53): warning CS8603: Possible null reference return. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/QuickList.cs(1005,20): warning CS8603: Possible null reference return. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/QuickList.cs(125,33): warning CS8602: Dereference of a possibly null reference. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/SoftCall.cs(116,50): warning CS8601: Possible null reference assignment. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/QuickList.cs(233,42): warning CS8600: Converting null literal or possible null value to non-nullable type. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/QuickList.cs(235,33): warning CS8604: Possible null reference argument for parameter 'N' in 'Node QuickList<T>.RemoveNode(Node N)'. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/QuickList.cs(328,22): warning CS8600: Converting null literal or possible null value to non-nullable type. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/QuickList.cs(336,17): warning CS8602: Dereference of a possibly null reference. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/QuickList.cs(339,21): warning CS8600: Converting null literal or possible null value to non-nullable type. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/QuickList.cs(347,50): warning CS8600: Converting null literal or possible null value to non-nullable type. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/QuickList.cs(352,25): warning CS8600: Converting null literal or possible null value to non-nullable type. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/QuickList.cs(357,29): warning CS8600: Converting null literal or possible null value to non-nullable type. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/QuickList.cs(369,20): warning CS8602: Dereference of a possibly null reference. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/QuickList.cs(242,27): warning CS8602: Dereference of a possibly null reference. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Generics.cs(560,26): warning CS8604: Possible null reference argument for parameter 'key' in 'bool AutoDict.Contains(object key)'. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/QuickList.cs(257,32): warning CS8600: Converting null literal or possible null value to non-nullable type. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/QuickList.cs(261,31): warning CS8600: Converting null literal or possible null value to non-nullable type. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/FIRFilter.cs(210,20): warning CS0219: The variable 'sign' is assigned but its value is never used [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/QuickList.cs(375,22): warning CS8600: Converting null literal or possible null value to non-nullable type. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/QuickList.cs(376,22): warning CS8600: Converting null literal or possible null value to non-nullable type. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/QuickList.cs(383,32): warning CS8602: Dereference of a possibly null reference. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/QuickList.cs(384,25): warning CS8600: Converting null literal or possible null value to non-nullable type. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/QuickList.cs(389,25): warning CS8600: Converting null literal or possible null value to non-nullable type. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/QuickList.cs(400,29): warning CS8600: Converting null literal or possible null value to non-nullable type. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/QuickList.cs(405,29): warning CS8600: Converting null literal or possible null value to non-nullable type. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/QuickList.cs(416,22): warning CS8600: Converting null literal or possible null value to non-nullable type. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/QuickList.cs(419,26): warning CS8600: Converting null literal or possible null value to non-nullable type. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/QuickList.cs(433,25): warning CS8600: Converting null literal or possible null value to non-nullable type. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/QuickList.cs(436,21): warning CS8600: Converting null literal or possible null value to non-nullable type. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/QuickList.cs(443,22): warning CS8600: Converting null literal or possible null value to non-nullable type. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/QuickList.cs(444,49): warning CS8602: Dereference of a possibly null reference. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/QuickList.cs(444,49): warning CS8600: Converting null literal or possible null value to non-nullable type. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/QuickList.cs(445,20): warning CS8603: Possible null reference return. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/QuickList.cs(451,22): warning CS8600: Converting null literal or possible null value to non-nullable type. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/QuickList.cs(457,21): warning CS8600: Converting null literal or possible null value to non-nullable type. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/QuickList.cs(465,22): warning CS8600: Converting null literal or possible null value to non-nullable type. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/QuickList.cs(475,21): warning CS8600: Converting null literal or possible null value to non-nullable type. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/QuickList.cs(512,22): warning CS8600: Converting null literal or possible null value to non-nullable type. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/QuickList.cs(513,20): warning CS8602: Dereference of a possibly null reference. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/QuickList.cs(516,20): warning CS8603: Possible null reference return. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/SoftCall.cs(207,17): warning CS0162: Unreachable code detected [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/SoftCall.cs(223,29): warning CS8600: Converting null literal or possible null value to non-nullable type. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/SoftCall.cs(227,22): warning CS8602: Dereference of a possibly null reference. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/SoftCall.cs(231,39): warning CS8600: Converting null literal or possible null value to non-nullable type. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/SoftCall.cs(233,50): warning CS8600: Converting null literal or possible null value to non-nullable type. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/SoftCall.cs(246,55): warning CS8602: Dereference of a possibly null reference. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/SoftCall.cs(246,55): warning CS8600: Converting null literal or possible null value to non-nullable type. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/SoftCall.cs(246,78): warning CS8600: Converting null literal or possible null value to non-nullable type. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/SoftCall.cs(276,41): warning CS8600: Converting null literal or possible null value to non-nullable type. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/SoftCall.cs(278,41): warning CS8602: Dereference of a possibly null reference. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/SoftCall.cs(278,41): warning CS8600: Converting null literal or possible null value to non-nullable type. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/SoftCall.cs(279,43): warning CS8600: Converting null literal or possible null value to non-nullable type. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/SoftCall.cs(281,25): warning CS8602: Dereference of a possibly null reference. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/SoftCall.cs(222,17): warning CS0164: This label has not been referenced [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/QuickList.cs(688,27): warning CS8600: Converting null literal or possible null value to non-nullable type. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/QuickList.cs(688,48): warning CS8600: Converting null literal or possible null value to non-nullable type. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+  Lightning.V1 -> /home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/bin/Debug/net8.0/Lightning.V1.dll
+  _______________________________
+  O=/home/jwc/NewAge/DotNet/Libs/lib/Debug/Lightning.V1.exe
+  pth=bin/Debug/net8.0//
+  I=/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/bin/Debug/net8.0/Lightning.V1.exe
+  /home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1
+  _______________________________
+  _______________________________
+  O=/home/jwc/NewAge/DotNet/Libs/lib/Debug/Lightning.V1.dll
+  pth=bin/Debug/net8.0//
+  I=/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/bin/Debug/net8.0/Lightning.V1.dll
+  /home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1
+  rm /home/jwc/NewAge/DotNet/Libs/lib/Debug/Lightning.V1.dll
+  input exists
+  create_symlink.sh /home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/bin/Debug/net8.0/Lightning.V1.dll /home/jwc/NewAge/DotNet/Libs/lib/Debug/Lightning.V1.dll
+  _______________________________
+  _______________________________
+  O=/home/jwc/NewAge/DotNet/Libs/lib/Debug/Lightning.V1.pdb
+  pth=bin/Debug/net8.0//
+  I=/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/bin/Debug/net8.0/Lightning.V1.pdb
+  /home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1
+  rm /home/jwc/NewAge/DotNet/Libs/lib/Debug/Lightning.V1.pdb
+  input exists
+  create_symlink.sh /home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/bin/Debug/net8.0/Lightning.V1.pdb /home/jwc/NewAge/DotNet/Libs/lib/Debug/Lightning.V1.pdb
+  _______________________________
+  _______________________________
+  O=/home/jwc/NewAge/DotNet/Libs/lib/Debug/Lightning.V1.deps.json
+  pth=bin/Debug/net8.0//
+  I=/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/bin/Debug/net8.0/Lightning.V1.deps.json
+  /home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1
+  rm /home/jwc/NewAge/DotNet/Libs/lib/Debug/Lightning.V1.deps.json
+  input exists
+  create_symlink.sh /home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/bin/Debug/net8.0/Lightning.V1.deps.json /home/jwc/NewAge/DotNet/Libs/lib/Debug/Lightning.V1.deps.json
+  _______________________________
+  Lightning.V1 staged
+Build succeeded.
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Exceptions.cs(26,13): warning SYSLIB0051: 'Exception.Exception(SerializationInfo, StreamingContext)' is obsolete: 'This API supports obsolete formatter-based serialization. It should not be called or extended by application code.' (https://aka.ms/dotnet-warnings/SYSLIB0051) [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/QuickList.cs(843,25): warning CS8618: Non-nullable field 'Prev' must contain a non-null value when exiting constructor. Consider declaring the field as nullable. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/QuickList.cs(844,25): warning CS8618: Non-nullable field 'Next' must contain a non-null value when exiting constructor. Consider declaring the field as nullable. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/QuickList.cs(845,22): warning CS8618: Non-nullable field 'Value' must contain a non-null value when exiting constructor. Consider declaring the field as nullable. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/QuickList.cs(1062,22): warning CS8618: Non-nullable field 'Key' must contain a non-null value when exiting constructor. Consider declaring the field as nullable. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/QuickList.cs(1063,22): warning CS8618: Non-nullable field 'Value' must contain a non-null value when exiting constructor. Consider declaring the field as nullable. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/SentinelObject.cs(9,12): warning CS8618: Non-nullable field 'Tag' must contain a non-null value when exiting constructor. Consider declaring the field as nullable. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/HexHash.cs(25,21): warning CS8602: Dereference of a possibly null reference. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/HexHash.cs(26,27): warning CS8600: Converting null literal or possible null value to non-nullable type. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/HexHash.cs(29,20): warning CS8603: Possible null reference return. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/QuickList.cs(1068,21): warning CS8602: Dereference of a possibly null reference. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/QuickList.cs(1080,21): warning CS8602: Dereference of a possibly null reference. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/QuickList.cs(1097,21): warning CS8602: Dereference of a possibly null reference. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/QuickList.cs(869,41): warning CS8602: Dereference of a possibly null reference. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/QuickList.cs(1116,25): warning CS8602: Dereference of a possibly null reference. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/QuickList.cs(1130,25): warning CS8602: Dereference of a possibly null reference. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/QuickList.cs(896,40): warning CS8601: Possible null reference assignment. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/QuickList.cs(899,31): warning CS8601: Possible null reference assignment. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/QuickList.cs(909,38): warning CS8625: Cannot convert null literal to non-nullable reference type. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/QuickList.cs(910,30): warning CS8625: Cannot convert null literal to non-nullable reference type. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/QuickList.cs(925,38): warning CS8625: Cannot convert null literal to non-nullable reference type. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/QuickList.cs(926,30): warning CS8625: Cannot convert null literal to non-nullable reference type. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/LoadTreeFromType.cs(40,27): warning CS8600: Converting null literal or possible null value to non-nullable type. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/SerializeJsonMulti.cs(32,33): warning CS8600: Converting null literal or possible null value to non-nullable type. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/SerializeJsonMulti.cs(33,35): warning CS8600: Converting null literal or possible null value to non-nullable type. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/SerializeJsonMulti.cs(35,51): warning CS8603: Possible null reference return. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/SerializeJsonMulti.cs(42,38): warning CS8604: Possible null reference argument for parameter 'typeName' in 'Type? Type.GetType(string typeName)'. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/SerializeJsonMulti.cs(42,25): warning CS8600: Converting null literal or possible null value to non-nullable type. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/SerializeJsonMulti.cs(56,26): warning CS8600: Converting null literal or possible null value to non-nullable type. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/SerializeJsonMulti.cs(63,20): warning CS8603: Possible null reference return. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/QuickList.cs(986,20): warning CS8603: Possible null reference return. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/QuickList.cs(113,53): warning CS8603: Possible null reference return. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/QuickList.cs(1005,20): warning CS8603: Possible null reference return. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/QuickList.cs(125,33): warning CS8602: Dereference of a possibly null reference. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/SoftCall.cs(116,50): warning CS8601: Possible null reference assignment. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/QuickList.cs(233,42): warning CS8600: Converting null literal or possible null value to non-nullable type. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/QuickList.cs(235,33): warning CS8604: Possible null reference argument for parameter 'N' in 'Node QuickList<T>.RemoveNode(Node N)'. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/QuickList.cs(328,22): warning CS8600: Converting null literal or possible null value to non-nullable type. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/QuickList.cs(336,17): warning CS8602: Dereference of a possibly null reference. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/QuickList.cs(339,21): warning CS8600: Converting null literal or possible null value to non-nullable type. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/QuickList.cs(347,50): warning CS8600: Converting null literal or possible null value to non-nullable type. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/QuickList.cs(352,25): warning CS8600: Converting null literal or possible null value to non-nullable type. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/QuickList.cs(357,29): warning CS8600: Converting null literal or possible null value to non-nullable type. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/QuickList.cs(369,20): warning CS8602: Dereference of a possibly null reference. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/QuickList.cs(242,27): warning CS8602: Dereference of a possibly null reference. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Generics.cs(560,26): warning CS8604: Possible null reference argument for parameter 'key' in 'bool AutoDict.Contains(object key)'. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/QuickList.cs(257,32): warning CS8600: Converting null literal or possible null value to non-nullable type. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/QuickList.cs(261,31): warning CS8600: Converting null literal or possible null value to non-nullable type. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/FIRFilter.cs(210,20): warning CS0219: The variable 'sign' is assigned but its value is never used [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/QuickList.cs(375,22): warning CS8600: Converting null literal or possible null value to non-nullable type. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/QuickList.cs(376,22): warning CS8600: Converting null literal or possible null value to non-nullable type. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/QuickList.cs(383,32): warning CS8602: Dereference of a possibly null reference. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/QuickList.cs(384,25): warning CS8600: Converting null literal or possible null value to non-nullable type. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/QuickList.cs(389,25): warning CS8600: Converting null literal or possible null value to non-nullable type. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/QuickList.cs(400,29): warning CS8600: Converting null literal or possible null value to non-nullable type. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/QuickList.cs(405,29): warning CS8600: Converting null literal or possible null value to non-nullable type. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/QuickList.cs(416,22): warning CS8600: Converting null literal or possible null value to non-nullable type. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/QuickList.cs(419,26): warning CS8600: Converting null literal or possible null value to non-nullable type. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/QuickList.cs(433,25): warning CS8600: Converting null literal or possible null value to non-nullable type. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/QuickList.cs(436,21): warning CS8600: Converting null literal or possible null value to non-nullable type. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/QuickList.cs(443,22): warning CS8600: Converting null literal or possible null value to non-nullable type. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/QuickList.cs(444,49): warning CS8602: Dereference of a possibly null reference. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/QuickList.cs(444,49): warning CS8600: Converting null literal or possible null value to non-nullable type. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/QuickList.cs(445,20): warning CS8603: Possible null reference return. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/QuickList.cs(451,22): warning CS8600: Converting null literal or possible null value to non-nullable type. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/QuickList.cs(457,21): warning CS8600: Converting null literal or possible null value to non-nullable type. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/QuickList.cs(465,22): warning CS8600: Converting null literal or possible null value to non-nullable type. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/QuickList.cs(475,21): warning CS8600: Converting null literal or possible null value to non-nullable type. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/QuickList.cs(512,22): warning CS8600: Converting null literal or possible null value to non-nullable type. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/QuickList.cs(513,20): warning CS8602: Dereference of a possibly null reference. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/QuickList.cs(516,20): warning CS8603: Possible null reference return. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/SoftCall.cs(207,17): warning CS0162: Unreachable code detected [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/SoftCall.cs(223,29): warning CS8600: Converting null literal or possible null value to non-nullable type. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/SoftCall.cs(227,22): warning CS8602: Dereference of a possibly null reference. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/SoftCall.cs(231,39): warning CS8600: Converting null literal or possible null value to non-nullable type. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/SoftCall.cs(233,50): warning CS8600: Converting null literal or possible null value to non-nullable type. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/SoftCall.cs(246,55): warning CS8602: Dereference of a possibly null reference. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/SoftCall.cs(246,55): warning CS8600: Converting null literal or possible null value to non-nullable type. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/SoftCall.cs(246,78): warning CS8600: Converting null literal or possible null value to non-nullable type. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/SoftCall.cs(276,41): warning CS8600: Converting null literal or possible null value to non-nullable type. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/SoftCall.cs(278,41): warning CS8602: Dereference of a possibly null reference. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/SoftCall.cs(278,41): warning CS8600: Converting null literal or possible null value to non-nullable type. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/SoftCall.cs(279,43): warning CS8600: Converting null literal or possible null value to non-nullable type. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/SoftCall.cs(281,25): warning CS8602: Dereference of a possibly null reference. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/SoftCall.cs(222,17): warning CS0164: This label has not been referenced [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/QuickList.cs(688,27): warning CS8600: Converting null literal or possible null value to non-nullable type. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/QuickList.cs(688,48): warning CS8600: Converting null literal or possible null value to non-nullable type. [/home/jwc/NewAge/DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.csproj]
+    87 Warning(s)
+    0 Error(s)
+Time Elapsed 00:00:08.65

@@ -1,0 +1,213 @@
+using System;
+using System.Text;
+using System.Runtime.InteropServices;
+
+namespace NewLib
+{
+	[Serializable]
+	[StructLayout(LayoutKind.Sequential)]
+	public struct {NAME}
+	{
+	    {L}public {width} {chan};
+        {/L}
+	
+		public {NAME}({NAME} a)
+		{
+		    {X}this.{chan} = a.{chan};
+		    {/X}
+		}
+
+		public {NAME}({X}{comma}{width2} {chan}{/X})
+		{
+		    {X}this.{chan} = ({width}){chan};
+		    {/X}
+		}
+
+        {alpha}
+        
+		public {NAME}({x}{comma}{width2} {chan}{/x})
+		{
+		    {x}this.{chan} = ({width}){chan};
+		    {/x}this.a = {High};
+		}
+        {/alpha}
+
+		public {NAME}(Random rand)
+		{
+		    {X}this.{chan} = ({width}) {random};
+        	{/X}
+		}
+
+        {alpha}
+		public {NAME}(Random rand, {width2} a)
+		{
+			{x}this.{chan} = ({width}) {random};
+            {/x}this.a = ({width})a;
+		}
+		{/alpha}
+
+		public static bool operator==({NAME} A, {NAME} B)
+		{
+		
+		    {X}if (A.{chan} != B.{chan}) return false;
+            {/X}
+			return true;
+		}
+
+		public static bool operator!=({NAME} A, {NAME} B)
+		{
+			
+			return !(A==B);
+		}
+			
+		public override bool Equals (object obj)
+		{
+			if (obj == null)
+				return false;
+			
+			if (GetType () != obj.GetType ())
+				return false;
+			return ({NAME}) obj == this;
+		}
+
+        {nolum}
+        {float}
+		public {width} dot({NAME} other)
+		{
+			return r * other.r + g * other.g + b * other.b;
+		}
+		{/float}
+		{/nolum}
+		
+		public static {NAME} operator +({NAME} a, {width} b)
+		{
+			return new {NAME} ({X}{comma}a.{chan} + b{/X});
+		}
+
+		public static {NAME} operator -({NAME} a, {width} b)
+		{
+			return new {NAME} ({X}{comma}a.{chan} - b{/X});
+		}
+
+		public static {NAME} operator +({NAME} a, {NAME} b)
+		{
+			return new {NAME} ({X}{comma}a.{chan} + b.{chan}{/X});
+		}
+
+		public static {NAME} operator -({NAME} a, {NAME} b)
+		{
+			return new {NAME} ({X}{comma}a.{chan} - b.{chan}{/X});
+		}
+		
+		public static {NAME} operator *({NAME} a, {width} b)
+        {
+            return new {NAME} ({X}{comma}a.{chan} * b{/X});
+        }
+
+        public static {NAME} operator /({NAME} a, {width} b)
+        {
+            return new {NAME} ({X}{comma}a.{chan} / b{/X});
+        }
+
+        public static {NAME} operator *({NAME} a, {NAME} b)
+        {
+            return new {NAME} ({X}{comma}a.{chan} * b.{chan}{/X});
+        }
+
+        public static {NAME} operator /({NAME} a, {NAME} b)
+        {
+            return new {NAME} ({X}{comma}a.{chan} / b.{chan}{/X});
+        }
+        
+        {casts}
+        {float}
+        
+        {nolum}
+        public const {width} HalfPI = ({width}) (Math.PI / 2.0);
+
+		public {NAME} SinFilter()
+		{
+			return new {NAME} (({width})Math.Sin (r * HalfPI), ({width})Math.Sin (g * HalfPI), ({width})Math.Sin (b * HalfPI){lumin}, l{/lumin}{alpha}, a{/alpha});
+		}
+		
+		{/nolum}
+
+	    public {NAME} Clamp
+	    {
+	        get
+	        {
+	            {X}{width} {chan}t = {chan};
+	            if ({chan}t<0) {chan}t = 0;
+	            if ({chan}t>1) {chan}t = 1;
+	            {/X}return new {NAME} ({X}{comma}{chan}t{/X});
+			}
+		}
+
+        {/float}
+	    
+	    public {NAME} Interpolate ({NAME} b, double x)
+	    {
+			return new {NAME} ({X}{comma}({width})(this.{chan} + (b.{chan} - this.{chan}) * x){/X});
+		}
+
+        {nolum}
+		public double d
+		{
+			get {
+				return Math.Sqrt (r {lumin}*l/{High}{/lumin}* r {lumin}*l/{High}{/lumin}+ g{lumin}*l/{High}{/lumin} * g{lumin}*l/{High}{/lumin}+ b{lumin}*l/{High}{/lumin} * b{lumin}*l/{High}{/lumin});
+			}
+		}
+        public static double Sqrt3=Math.Sqrt({High}*{High}*3);
+
+        public {NAME} Greyscale
+        {
+            get {
+                {width} d = ({width}) (this.d / Sqrt3*{High});
+
+                return new {NAME} (d, d, d{alpha}, a{/alpha});
+            }
+        }
+
+		{/nolum}
+		
+		{lum}
+		public double d
+        {
+            get {
+                return v;
+            }
+        }
+        {/lum}
+        
+
+		public {NAME} Invert
+		{
+			get {
+				return new {NAME} ({x}{comma}{High} - {chan}{/x}{alpha}, a{/alpha});
+			}
+		}
+
+        {nolum}
+		public {NAME} Normal
+		{
+			get {
+				double d = this.d;
+				return new {NAME}({x}{comma}({width})({chan}/d*{High}){/x}{alpha},a{/alpha});
+			}
+		}
+		{/nolum}
+		
+		public override String ToString()
+		{
+		    StringBuilder R = new StringBuilder();
+		    R.Append("{NAME}(");
+		    {X}R.Append("{comma}");
+		    R.Append({chan}.ToString());
+		    {/X}R.Append(")");
+		    
+		    return R.ToString();
+		}
+	}
+
+}
+

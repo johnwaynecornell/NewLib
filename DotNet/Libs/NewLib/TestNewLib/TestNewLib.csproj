@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <PropertyGroup>
+    <MyReferencePath>$(NewAge)\DotNet\Libs\lib\$(Configuration)\$(TargetFramework)</MyReferencePath>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="$(MyReferencePath)\Lightning.V1.dll" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\NewLib\NewLib.csproj" />
+    <ProjectReference Include="..\NewLib_Gdk3\NewLib_Gdk3.csproj" />
+  </ItemGroup>
+  
+</Project>
