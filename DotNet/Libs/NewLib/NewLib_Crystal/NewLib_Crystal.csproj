@@ -1,0 +1,30 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <Nullable>enable</Nullable>
+        <RootNamespace>NewLib_Skia</RootNamespace>
+    </PropertyGroup>
+
+    <PropertyGroup>
+        <MyReferencePath>$(NewAge)\DotNet\Libs\lib\$(Configuration)\$(TargetFramework)</MyReferencePath>
+    </PropertyGroup>
+    <ItemGroup>
+        <Reference Include="$(MyReferencePath)\Lightning.V1.dll" />
+        <Reference Include="$(MyReferencePath)\JWCEssentials.net.dll" />
+        <Reference Include="$(MyReferencePath)\CrystalCatalystLibrary.net.dll" />
+        <Reference Include="$(MyReferencePath)\CrystalSkia.net.dll" />
+    </ItemGroup>
+    <ItemGroup>
+        <ProjectReference Include="..\NewLib\NewLib.csproj" />
+    </ItemGroup>
+    <ItemGroup>
+        <PackageReference Include="SkiaSharp" Version="[3.119.2,4.0.0)" />
+        <PackageReference Include="SkiaSharp.Svg" Version="1.60.0" />
+        <PackageReference Include="SkiaSharp.NativeAssets.Linux" Version="[3.119.2,4.0.0)" />
+        <PackageReference Include="SkiaSharp.NativeAssets.macOS" Version="[3.119.2,4.0.0)" />
+        <PackageReference Include="SkiaSharp.NativeAssets.Win32" Version="[3.119.2,4.0.0)" />
+    </ItemGroup>
+
+</Project>

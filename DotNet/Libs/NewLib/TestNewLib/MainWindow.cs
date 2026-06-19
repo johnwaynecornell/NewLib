@@ -4,19 +4,22 @@
 using System;
 using System.IO;
 using System.Text;
-using Gtk;
-using Cairo;
-using Gdk;
+using CrystalCatalystLibrary.net;
+using CrystalSkia.net;
 
 using NewLib;
 using Lightning;
+using NewLib_Skia;
+using SkiaSharp;
 
-public partial class MainWindow : Gtk.Window
+public class MainWindow 
 {
 	BEisel A;
 	BEisel o1, o2, _o1, _o2;
 
 	int w = 800, h = 600;
+
+	public CrystalWindow wnd;
 
 	public void TestAsciiBox()
 	{
@@ -103,17 +106,23 @@ public partial class MainWindow : Gtk.Window
 		
 	}
 
-public MainWindow () : base (Gtk.WindowType.Toplevel)
+	public MainWindow () 
 	{
+		wnd = CrystalWindow.Create(w, h, "TestNewLib");
+		wnd.ApplicationRetain();
+		
 		TestTreeWriter();
 		TestAsciiBox();
+	
+		wnd.OnDraw = OnDraw;
+		wnd.OnIdle = OnIdle;
+		wnd.OnClose = OnClose;
 		
-		
-		Build ();
-
 		//Test ();
+
+		A = (BEisel) PixDataEisel.LoadFromFile("Lion.jpg", typeof(BEisel));
 		
-		A = new BEisel ("/home/jwc/Pictures/Lion.jpg");
+		//A = new BEisel ("/home/jwc/Pictures/Lion.jpg");
 		/*
 		FreeType.lib = new FreeType();
 		
@@ -154,7 +163,7 @@ public MainWindow () : base (Gtk.WindowType.Toplevel)
 */		
 		BEisel B = new BEisel (A.Width * 2, A.Height);
 
-		BEisel.Artif3d (A, B, A.Width / 25);
+		//BEisel.Artif3d (A, B, A.Width / 25);
 
 		Random rand = new Random();
 
@@ -337,15 +346,16 @@ public MainWindow () : base (Gtk.WindowType.Toplevel)
 			}
 		}
 
-		BEisel.Artif3d (I2, R, depth, I2.Width / 25);
+		//BEisel.Artif3d (I2, R, depth, I2.Width / 25);
 
 	}
 
 	Random R = new Random();
 
 	public DateTime Begin = DateTime.Now;
-
-	public void OnIdle()
+	
+	
+	public void OnIdle(CrystalWindow windowHandle)
 	{
 		/*
 		for (int i = 0; i < 1000; i++) {
@@ -380,7 +390,7 @@ public MainWindow () : base (Gtk.WindowType.Toplevel)
 		});*/
 
 
-		QueueDraw ();
+		wnd.QueueRedraw();
 
 	}
 
@@ -392,39 +402,23 @@ public MainWindow () : base (Gtk.WindowType.Toplevel)
 
 		return (B - A).TotalSeconds;
 	}
-
-	protected void OnDeleteEvent (object sender, DeleteEventArgs a)
+	
+	private void OnClose(CrystalWindow windowHandle)
 	{
-		_Threading.Batch.batch.Exit ();
-		Application.Quit ();
-		a.RetVal = true;
+		wnd.ApplicationRelease();
 	}
 
-	//protected void OnEventbox1ExposeEvent (object o, ExposeEventArgs args)
-	
-	private void Eventbox1OnDrawn(object o, DrawnArgs args)
+	private void OnDraw(CrystalWindow windowHandle)
 	{
-	
-		Context C = args.Cr;
+		var pix = FixedPixDataRenderer.CreateFixed(w,h, Draw);
+		wnd.PresentPix(ref pix);
+	}
 
-		C.SetSourceRGB (1, 0, 0);
-		C.Paint ();
-
-		Pixbuf B;
-
-		B = (Pixbuf)o1;
-		Gdk.CairoHelper.SetSourcePixbuf (C, B, 0, 0);
-		C.Paint ();
-
-		//B.Dispose ();
-
-		B = (Pixbuf)o2;
-		Gdk.CairoHelper.SetSourcePixbuf (C, B, o1.Width, 0);
-		C.Paint ();
-
-		//B.Dispose ();
-
-
-		C.Dispose ();
+	private void Draw(SKCanvas canvas, SKImageInfo info)
+	{
+		canvas.Clear(SKColors.Red);
+		
+		PixDataEisel.WithBitmapView(o1, bitmap => canvas.DrawBitmap(bitmap, 0, 0));
+		PixDataEisel.WithBitmapView(o2, bitmap => canvas.DrawBitmap(bitmap, o1.Width, 0));
 	}
 }

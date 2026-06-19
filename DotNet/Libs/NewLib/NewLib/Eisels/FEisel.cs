@@ -17,6 +17,9 @@ namespace NewLib
 
 		public AlphaMode alphaMode = AlphaMode.SRC_ALPHA;
 		
+		public override string PixelFormat => "rgba:float32";
+		public override Array Memory => m;
+		
 		public FEisel (int width, int height)
 		{
 			Height = height;
@@ -511,6 +514,52 @@ namespace NewLib
 			return ret;
 
 		}
+		
+		public rgba_f filter(Filter<rgba_f> filter, Mat2D_d orientation, Pnt2D_d pnt)
+		{
+			rgba_f counter = new rgba_f();
+			rgba_f d = new rgba_f();
+
+			for (int ty = 0; ty < filter.m.GetLength(0); ty++)
+			{
+				for (int tx = 0; tx < filter.m.GetLength(1); tx++)
+				{
+					Pnt2D_d p = orientation * new Pnt2D_d((tx - filter.cx), (ty - filter.cy));
+
+					int xx = (int)(pnt.x  + p.x);
+					int yy = (int)(pnt.y  + p.y);
+
+					if (Bound(xx, yy))
+					{
+						rgba_f q = filter.m[ty, tx];
+						counter += m[yy, xx] * q;
+						d += q;
+					}
+				}
+
+			}
+
+			if (d.r == 0) d.r = 1.0f;
+			if (d.g == 0) d.g = 1.0f;
+			if (d.b == 0) d.b = 1.0f;
+			if (d.a == 0) d.a = 1.0f;
+
+			return counter / d;
+		}
+		
+		public void filter(Filter<rgba_f> filter, Mat2D_d orientation, FEisel O, Pnt2D_d pnt)
+		{
+			O.m[(int) pnt.y, (int) pnt.x] = this.filter(filter, orientation, pnt);
+		}
+		
+		public void filter(Filter<rgba_f> filter, Mat2D_d orientation, FEisel O)
+		{
+			O.Fill((x, y) =>
+			{
+				return this.filter(filter, orientation, new Pnt2D_d(x,y));
+			});
+		}
+		
 
 		public FEisel Filter (FEisel filter, bool Normalize)
 		{

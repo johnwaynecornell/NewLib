@@ -9,6 +9,9 @@ namespace NewLib
 	[Serializable]
 	public class BEisel : _Eisel
 	{
+		public override string PixelFormat => "rgba:int8";
+		public override Array Memory => m;
+		
 		public delegate rgba_b PixOp (int x, int y);
 		public delegate void Rgba_iToRgba_b(int r, int g, int b, int a, out rgba_b pix);
 

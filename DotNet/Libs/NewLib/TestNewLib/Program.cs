@@ -3,7 +3,7 @@
 // See LICENSE file in the project root for full license information.
 using System;
 using System.Reflection;
-using Gtk;
+using CrystalCatalystLibrary.net;
 using Lightning;
 using NewLib;
 
@@ -60,18 +60,14 @@ namespace TestNewLib
 			});
 
 
-			Application.Init();
+			Application.Init(args);
 			MainWindow win = new MainWindow ();
 			//FilterWindow win = new FilterWindow();
 
-			GLib.Idle.Add(() =>
-			{
-				win.OnIdle();
-				return true;
-			});
-
-			win.Show();
+			win.wnd.Show(true);
 			Application.Run();
+			
+			_Threading.Batch.batch.Exit ();
 		}
 		public static void testMatrices()
 		{

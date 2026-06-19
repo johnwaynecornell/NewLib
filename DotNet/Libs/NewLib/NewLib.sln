@@ -9,6 +9,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "NewLib", "NewLib\NewLib.csp
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BuildHTMLColors", "BuildHTMLColors\BuildHTMLColors.csproj", "{BE0605B7-9651-414D-B9CF-F1F0CC5EFA96}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "NewLib_Crystal", "NewLib_Crystal\NewLib_Crystal.csproj", "{3E721E78-267F-4398-9FF0-9D00CD312A21}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -31,5 +33,9 @@ Global
 		{BE0605B7-9651-414D-B9CF-F1F0CC5EFA96}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{BE0605B7-9651-414D-B9CF-F1F0CC5EFA96}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{BE0605B7-9651-414D-B9CF-F1F0CC5EFA96}.Release|Any CPU.Build.0 = Release|Any CPU
+		{3E721E78-267F-4398-9FF0-9D00CD312A21}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{3E721E78-267F-4398-9FF0-9D00CD312A21}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{3E721E78-267F-4398-9FF0-9D00CD312A21}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{3E721E78-267F-4398-9FF0-9D00CD312A21}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 EndGlobal

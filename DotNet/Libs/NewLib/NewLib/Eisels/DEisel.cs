@@ -21,6 +21,10 @@ namespace NewLib
 
 		public int mipLevel = 0;
 		public DEisel mip = null;
+		
+		public override string PixelFormat => "rgba:float64";
+		public override Array Memory => m;
+		
 		public DEisel(int width, int height)
 		{
 			Height = height;
@@ -573,12 +577,7 @@ namespace NewLib
 
 		}
 
-		public class Filter<T>
-		{
-			public T[,] m;
-			public int cx;
-			public int cy;
-		}
+		
 
 		public rgba_d filter(Filter<rgba_d> filter, Mat2D_d orientation, Pnt2D_d pnt)
 		{
