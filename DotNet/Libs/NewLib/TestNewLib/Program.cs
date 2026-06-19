@@ -13,30 +13,6 @@ namespace TestNewLib
 	{
 		public static void Main(string[] args)
 		{
-			CodeWriter cw = new CodeWriter();
-			
-			cw.WriteLine("using System");
-			cw.WriteLine("using System.Reflection;");
-			cw.WriteLine("using Gtk;");
-			cw.WriteLine("using Lightning.V1;");
-			cw.WriteLine("using NewLib;");
-
-			cw.WriteLine("namespace TestNewLib");
-			cw.scope_in();
-			
-			cw.WriteLine("class MainClass");
-			cw.scope_in();
-			cw.WriteLine("public static void Main(string[] args)");
-			cw.scope_in();
-			cw.WriteLine("CodeWriter cw = new CodeWriter();");
-			cw.scope_out();
-			cw.scope_out();
-			cw.scope_out();
-
-			Console.WriteLine(cw.ToString());
-			
-			
-			
 			_Threading.Batch.batch = new _Threading.Batch(8);
 
 			double[,] a = new double [,]{ { 100, 2, 3}, 
@@ -45,10 +21,10 @@ namespace TestNewLib
 			double z = Nth.Interpolate<double>(a, new double[]{1, 1.5}, (A, B, q) => { return A + (B - A) * q;});
 
 			DateTime _B = DateTime.Now;
-			//testMatrices();
+			testMatrices();
 			DateTime _E = DateTime.Now;
 			
-			Console.WriteLine((_E-_B).TotalSeconds);
+			Console.WriteLine($"Matrix test took: {(_E-_B).TotalSeconds}s");
 
 
 			double[,] test = new double[,] { { 12, 24, 36 }, { 0, 2, 3 } };
@@ -62,7 +38,6 @@ namespace TestNewLib
 
 			Application.Init(args);
 			MainWindow win = new MainWindow ();
-			//FilterWindow win = new FilterWindow();
 
 			win.wnd.Show(true);
 			Application.Run();
@@ -149,9 +124,6 @@ namespace TestNewLib
 				{
 					condition = false;
 				}
-				
-
-
 			}
 		}
 	}

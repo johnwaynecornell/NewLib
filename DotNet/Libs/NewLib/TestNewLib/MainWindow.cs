@@ -122,48 +122,7 @@ public class MainWindow
 
 		A = (BEisel) PixDataEisel.LoadFromFile("Lion.jpg", typeof(BEisel));
 		
-		//A = new BEisel ("/home/jwc/Pictures/Lion.jpg");
-		/*
-		FreeType.lib = new FreeType();
-		
-		Stream f = new FileStream("/home/jwc/src/MONO/AV/Graphics/JwCFreeType/ConvertBlbs/bin/Debug/Converted/TextArt_0001.blb", FileMode.Open);
-		PrimativeIO IO = new PrimativeIO(f);
-		String desc = (String) IO.Read(typeof(String));
-		if (!desc.Equals("pathdata_blob")) throw new Exception();
-		ulong ver = (ulong) IO.Read(typeof(ulong));
-
-		if (ver != 0) throw new IOException();
-
-		FreeType.Face face = new FreeType.Face(IO);
-		PathAdapter _pa = new PathAdapter(IO);
-		PathAdapter.dpdata[,] pdata = (PathAdapter.dpdata[,])IO.Read(typeof(PathAdapter.dpdata[,]));
-                
-		f.Close();
-		*/
-		
-		/*
-		Stream S;
-		
-		S = File.Create("test.blob");
-		IO.stream = S;
-		IO.Write("hello");
-		IO.Write(A.m);
-		IO.Flush();
-		S.Close();
-		
-		
-		IO = new PrimativeIO(null);
-		S = File.Open("test.blob", FileMode.Open);
-		IO.stream = S;
-		String hello = (String) IO.Read(typeof(String));
-		rgba_b[,] m = (rgba_b[,]) IO.Read(typeof(rgba_b[,]));
-		S.Close();
-
-		A = new BEisel(m);
-*/		
 		BEisel B = new BEisel (A.Width * 2, A.Height);
-
-		//BEisel.Artif3d (A, B, A.Width / 25);
 
 		Random rand = new Random();
 
@@ -175,9 +134,6 @@ public class MainWindow
 			}
 		}
 		
-		
-		//pa.outputMatrix = Mat2D_d.scale(B.Width,B.Height);
-		
 		Random random = new Random();
 
 		double _x;
@@ -186,23 +142,6 @@ public class MainWindow
 		_x = random.NextDouble();
 		_y = random.NextDouble();
 
-		
-		
-		/*
-		B.Clear((x, y) =>
-		{
-			Pnt2D_d p = new Pnt2D_d(x,y);
-			double X;
-			int I;
-			pa.Nearest(p, out I, out X);
-
-			X = Math.Abs(X) / 5.0;
-			
-			if (X>1) return new rgba_b(0,0,0xFF);
-
-			return new rgba_b((int)(X*0xFF),(int)(0xFF-X*0xFF),0x00,0xFF);
-		});
-		*/
 		w = A.Width;
 		h = A.Height;
 
@@ -224,7 +163,7 @@ public class MainWindow
 		o1 = B;
 		
 		BEisel t = new BEisel(w*2,h*2);
-
+		
 		t.Fill((x, y) =>
 		{
 			double xx = (x - t.Width / 2.0) / (t.Width / 2.0);
@@ -247,65 +186,6 @@ public class MainWindow
 
 		o1.Blt(10,10, w/2, h/2, t, 10,10,t.Width-10,t.Height-10);
 
-		//o1.Blt(20, 20, 128, 128, dollar,0,0,128,128);
-		
-		//o1.Clear (new rgba_b (0, 0, 0xFF));
-		/*
-		Random r = new Random ();
-		_o1.Clear ((x, y) => {
-			rgb q = new rgb(r);
-			q.A = 1.0;
-
-			return q;
-		});
-
-		_o1.Smooth2 (o1, 5);
-*/
-		//A.Clear (new rgb (1, 1, 1, 1));
-
-
-		/*
-		BEisel t;
-		double T1 = Time(()=>{
-
-			for (int i=0; i<100; i++)
-			{
-				_o1.Smooth2 (o1, 1);
-				t = _o1; _o1 = o1; o1 = t;
-			}
-		});
-
-		double T2 = Time (() => {
-
-			for (int i=0; i<100; i++)
-			{
-				_o2.Smooth (o2, 1);
-
-				t = _o2; _o2 = o2; o2 = t;
-			}
-		});
-
-		double R = T1 / T2;
-*/
-
-		//_o1.Clear (new rgb (0, 0, 0, 1));
-		/*
-		_o1.Smooth2 (o1, 10);
-		_o2.Smooth (o2, 10);
-
-		o1.Clear ((x, y) => {
-			rgb q = o1.m[y,x] - o2.m[y,x];
-			q.r = Math.Abs(q.r);
-			q.g = Math.Abs(q.g);
-			q.b = Math.Abs(q.b);
-
-			q.a *= 500;
-
-			q.a = 1.0;
-
-			return q;
-		
-		});*/
 	}
 
 	public void Test()
@@ -357,41 +237,7 @@ public class MainWindow
 	
 	public void OnIdle(CrystalWindow windowHandle)
 	{
-		/*
-		for (int i = 0; i < 1000; i++) {
-			_o1.m [R.Next (_o1.Height), R.Next (_o1.Width)] = new rgb (R);
-		}*/
-
-		double E = (DateTime.Now - Begin).TotalSeconds;
-
-		double L = 10.0;
-
-		if (E > L)
-			E = 1.0;
-		else
-			E = E / L;
-
-		/*
-		_o1.Smooth2 (o1, (int) (100 - E*100));
-//		BEisel t = _o1; _o1 = o1; o1 = t;
-
-		o1.Clear ((x, y) => {
-			rgb q = o1.m[y,x] - o2.m[y,x];
-			q.r = o2.m[y,x].r + Math.Abs(q.r);
-			q.g = o2.m[y,x].g + Math.Abs(q.g);
-			q.b = o2.m[y,x].b + Math.Abs(q.b);
-
-			//q *= 500;
-
-			q.a = 1.0;
-
-			return q;
-
-		});*/
-
-
 		wnd.QueueRedraw();
-
 	}
 
 	public double Time(VoidDelegate D)

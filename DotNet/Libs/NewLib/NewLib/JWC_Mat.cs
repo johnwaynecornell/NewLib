@@ -168,6 +168,26 @@ namespace NewLib
 			C._2_2 = _1_1 * V11 + _1_0 * V9;
 			return C;
 		}
+
+		public override string ToString() => ToStringColumnMajor();
+
+		public string ToStringRowMajor()
+		{
+			return "{" +
+			       $"{{{_0_0}, {_1_0}, {_2_0}}}, " +
+			       $"{{{_0_1}, {_1_1}, {_2_1}}}, " +
+			       $"{{{_0_2}, {_1_2}, {_2_2}}}" +
+			       "}";
+		}
+
+		public string ToStringColumnMajor()
+		{
+			return "{" +
+			       $"{{{_0_0}, {_0_1}, {_0_2}}}, " +
+			       $"{{{_1_0}, {_1_1}, {_1_2}}}, " +
+			       $"{{{_2_0}, {_2_1}, {_2_2}}}" +
+			       "}";
+		}
 	}
 
 	[Serializable]
@@ -328,6 +348,26 @@ namespace NewLib
 			C._1_2 = _1_2 * V13 + _1_0 * V10;
 			C._2_2 = _1_1 * V11 + _1_0 * V9;
 			return C;
+		}
+
+		public override string ToString() => ToStringColumnMajor();
+
+		public string ToStringRowMajor()
+		{
+			return "{" +
+			       $"{{{_0_0}, {_1_0}, {_2_0}}}, " +
+			       $"{{{_0_1}, {_1_1}, {_2_1}}}, " +
+			       $"{{{_0_2}, {_1_2}, {_2_2}}}" +
+			       "}";
+		}
+
+		public string ToStringColumnMajor()
+		{
+			return "{" +
+			       $"{{{_0_0}, {_0_1}, {_0_2}}}, " +
+			       $"{{{_1_0}, {_1_1}, {_1_2}}}, " +
+			       $"{{{_2_0}, {_2_1}, {_2_2}}}" +
+			       "}";
 		}
 	}
 
@@ -760,6 +800,28 @@ namespace NewLib
 			C._3_3 = V1 * V27 + V2 * V29 + V2 * V33 + V1 * V35 + V1 * V39 + V2 * V41;
 			return C;
 		}
+
+		public override string ToString() => ToStringColumnMajor();
+
+		public string ToStringRowMajor()
+		{
+			return "{" +
+			       $"{{{_0_0}, {_1_0}, {_2_0}, {_3_0}}}, " +
+			       $"{{{_0_1}, {_1_1}, {_2_1}, {_3_1}}}, " +
+			       $"{{{_0_2}, {_1_2}, {_2_2}, {_3_2}}}, " +
+			       $"{{{_0_3}, {_1_3}, {_2_3}, {_3_3}}}" +
+			       "}";
+		}
+
+		public string ToStringColumnMajor()
+		{
+			return "{" +
+			       $"{{{_0_0}, {_0_1}, {_0_2}, {_0_3}}}, " +
+			       $"{{{_1_0}, {_1_1}, {_1_2}, {_1_3}}}, " +
+			       $"{{{_2_0}, {_2_1}, {_2_2}, {_2_3}}}, " +
+			       $"{{{_3_0}, {_3_1}, {_3_2}, {_3_3}}}" +
+			       "}";
+		}
 	}
 
 	[Serializable]
@@ -1190,6 +1252,28 @@ namespace NewLib
 			C._2_3 = V2 * V28 + V1 * V30 + V1 * V34 + V2 * V36 + V2 * V40 + V1 * V42;
 			C._3_3 = V1 * V27 + V2 * V29 + V2 * V33 + V1 * V35 + V1 * V39 + V2 * V41;
 			return C;
+		}
+
+		public override string ToString() => ToStringColumnMajor();
+
+		public string ToStringRowMajor()
+		{
+			return "{" +
+			       $"{{{_0_0}, {_1_0}, {_2_0}, {_3_0}}}, " +
+			       $"{{{_0_1}, {_1_1}, {_2_1}, {_3_1}}}, " +
+			       $"{{{_0_2}, {_1_2}, {_2_2}, {_3_2}}}, " +
+			       $"{{{_0_3}, {_1_3}, {_2_3}, {_3_3}}}" +
+			       "}";
+		}
+
+		public string ToStringColumnMajor()
+		{
+			return "{" +
+			       $"{{{_0_0}, {_0_1}, {_0_2}, {_0_3}}}, " +
+			       $"{{{_1_0}, {_1_1}, {_1_2}, {_1_3}}}, " +
+			       $"{{{_2_0}, {_2_1}, {_2_2}, {_2_3}}}, " +
+			       $"{{{_3_0}, {_3_1}, {_3_2}, {_3_3}}}" +
+			       "}";
 		}
 	}
 
