@@ -290,7 +290,7 @@ namespace NewLib
 							rgba_i b = (rgba_i) value;
 
 							rgba_i r = a * da + b * sa;
-							r.a = 0xFF00;
+							r.a = 0xFFFF;
 
 							m [y, x] = (rgba_b) r.Clamp();
 						}
@@ -319,7 +319,7 @@ namespace NewLib
 						rgba_i b = (rgba_i) value;
 
 						rgba_i r = a * da + b * sa;
-						r.a = 0xFF00;
+						r.a = 0xFFFF;
 
 						m [y, x] = (rgba_b) r.Clamp();
 						*/
@@ -351,7 +351,7 @@ namespace NewLib
 						rgba_i b = (rgba_i) value;
 
 						rgba_i r = a * da + b * sa;
-						r.a = 0xFF00;
+						r.a = 0xFFFF;
 
 						m [y, x] = (rgba_b) r.Clamp();
 						*/

@@ -12,6 +12,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "NewLib_Crystal", "NewLib_Cr
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "NewLibDemo", "NewLibDemo\NewLibDemo.csproj", "{CE735840-B3A6-42B3-A3BF-1B6BADF4A36E}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TestNewLib_s", "TestNewLib_s\TestNewLib_s.csproj", "{85177BF7-69C6-4AE0-9FA8-20B5C865D641}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -94,6 +96,18 @@ Global
 		{CE735840-B3A6-42B3-A3BF-1B6BADF4A36E}.Release|x64.Build.0 = Release|Any CPU
 		{CE735840-B3A6-42B3-A3BF-1B6BADF4A36E}.Release|x86.ActiveCfg = Release|Any CPU
 		{CE735840-B3A6-42B3-A3BF-1B6BADF4A36E}.Release|x86.Build.0 = Release|Any CPU
+		{85177BF7-69C6-4AE0-9FA8-20B5C865D641}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{85177BF7-69C6-4AE0-9FA8-20B5C865D641}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{85177BF7-69C6-4AE0-9FA8-20B5C865D641}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{85177BF7-69C6-4AE0-9FA8-20B5C865D641}.Debug|x64.Build.0 = Debug|Any CPU
+		{85177BF7-69C6-4AE0-9FA8-20B5C865D641}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{85177BF7-69C6-4AE0-9FA8-20B5C865D641}.Debug|x86.Build.0 = Debug|Any CPU
+		{85177BF7-69C6-4AE0-9FA8-20B5C865D641}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{85177BF7-69C6-4AE0-9FA8-20B5C865D641}.Release|Any CPU.Build.0 = Release|Any CPU
+		{85177BF7-69C6-4AE0-9FA8-20B5C865D641}.Release|x64.ActiveCfg = Release|Any CPU
+		{85177BF7-69C6-4AE0-9FA8-20B5C865D641}.Release|x64.Build.0 = Release|Any CPU
+		{85177BF7-69C6-4AE0-9FA8-20B5C865D641}.Release|x86.ActiveCfg = Release|Any CPU
+		{85177BF7-69C6-4AE0-9FA8-20B5C865D641}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

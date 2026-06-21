@@ -32,7 +32,7 @@ namespace NewLib
 
 		public rgba_fixed(int r, int g, int b)
 		{
-			this.r = r; this.g = g; this.b = b; this.a = 0xFF00;
+			this.r = r; this.g = g; this.b = b; this.a = 0xFFFF;
 		}
 
 		public static bool operator==(rgba_fixed A, rgba_fixed B)
@@ -131,8 +131,8 @@ namespace NewLib
 			if (val < 0)
 				return 0;
 
-			if (val > 0xFF00)
-				return 0xFF00;
+			if (val > 0xFFFF)
+				return 0xFFFF;
 
 			return val;
 		}
@@ -152,7 +152,7 @@ namespace NewLib
 
 		public static explicit operator rgba_d(rgba_fixed b)
 		{
-			return new rgba_d (b.r / (double) 0xFF00, b.g / (double) 0xFF00, b.b / (double) 0xFF00, b.a / (double) 0xFF00);
+			return new rgba_d (b.r / (double) 0xFFFF, b.g / (double) 0xFFFF, b.b / (double) 0xFFFF, b.a / (double) 0xFFFF);
 		}
 
 		public static explicit operator rgba_b(rgba_fixed b)
@@ -160,6 +160,12 @@ namespace NewLib
 			return new rgba_b ((byte)(b.r >> 8), (byte)(b.g >> 8), (byte)(b.b >> 8), (byte)(b.a >> 8));
 		}
 
+		public static explicit operator rgba_s(rgba_fixed b)
+		{
+			return new rgba_s ((ushort)(b.r), (ushort)(b.g), (ushort)(b.b), (ushort)(b.a));
+		}
+
+		
 		public double d
 		{
 			get {
@@ -182,18 +188,23 @@ namespace NewLib
 		public rgba_fixed Invert
 		{
 			get {
-				return new rgba_fixed (0xFF00 - r, 0xFF00 - g, 0xFF00 - b, a);
+				return new rgba_fixed (0xFFFF - r, 0xFFFF - g, 0xFFFF - b, a);
 			}
 		}
 
 		public static explicit operator rgba_fixed(rgba_d pix)
 		{
-			return new rgba_fixed ((int)(0xFF00 * pix.r), (int)(0xFF00 * pix.g), (int)(0xFF00 * pix.b), (int)(0xFF00 * pix.a));
+			return new rgba_fixed ((int)(0xFFFF * pix.r), (int)(0xFFFF * pix.g), (int)(0xFFFF * pix.b), (int)(0xFFFF * pix.a));
 		}
 		
 		public static implicit operator rgba_fixed(rgba_b pix)
 		{
 			return new rgba_fixed ((int)(pix.r<<8), (int)(pix.g<<8), (int)(pix.b<<8), (int)(pix.a<<8));
+		}
+		
+		public static implicit operator rgba_fixed(rgba_s pix)
+		{
+			return new rgba_fixed ((int)(pix.r), (int)(pix.g), (int)(pix.b), (int)(pix.a));
 		}
 	}
 

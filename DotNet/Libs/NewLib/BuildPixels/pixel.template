@@ -157,7 +157,7 @@ namespace NewLib
 				return Math.Sqrt (r {lumin}*l/{High}{/lumin}* r {lumin}*l/{High}{/lumin}+ g{lumin}*l/{High}{/lumin} * g{lumin}*l/{High}{/lumin}+ b{lumin}*l/{High}{/lumin} * b{lumin}*l/{High}{/lumin});
 			}
 		}
-        public static double Sqrt3=Math.Sqrt({High}*{High}*3);
+        public static double Sqrt3=Math.Sqrt((double) {High}*{High}*3);
 
         public {NAME} Greyscale
         {

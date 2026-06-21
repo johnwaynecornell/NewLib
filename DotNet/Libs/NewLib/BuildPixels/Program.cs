@@ -20,7 +20,7 @@ namespace BuildPixels
 
         private string Template;
         
-        String[] widths = new[] {"byte", "double", "float"};
+        String[] widths = new[] {"byte", "ushort", "double", "float"};
         String[] formats = new[] {"rgb", "bgr", "argb", "abgr", "rgba", "rgbla", "bgra", "lum"};
         String[] f2 = new[] {"rgb", "rgb", "rgba", "rgba", "rgba", "rgbla", "rgba","lum"};
 
@@ -43,37 +43,49 @@ namespace BuildPixels
         public string high(string width)
         {
             if (width.Equals("byte")) return "0xFF";
+            if (width.Equals("ushort")) return "0xFFFF";
             return "1";
         }
 
         public bool isFloat(string width)
         {
-            if (width.Equals("byte")) return false;
+            if (width.Equals("byte") || width.Equals("ushort")) return false;
             return true;
         }
 
         public String nameof(String format, String width)
         {
-            return format + "_" + width.Substring(0, 1);
+            string c = width.Substring(0, 1);
+            if (c == "u") c = width.Substring(1, 1);
+            
+            return format + "_" + c;
         }
         
         public void Process(String lformat, String format, String width, bool hasAlpha, bool hasLum, bool isFloat)
         {
-            String Name = lformat + "_" + width.Substring(0, 1);
+            
+            // take the Name from the first charachter of the last id in width
+            String Name = nameof(lformat, width);
             
             string s = Template.Replace("{NAME}", Name).Replace("{width}",width);
 
-            if (!width.Equals("byte"))
-            {
-                s = s.Replace("{random}", "rand.NextDouble()");
-                s = s.Replace("{High}", "1");
-                s = s.Replace("{width2}", width);
-            }
-            else
+            if (width.Equals("byte"))
             {
                 s = s.Replace("{random}", "rand.Next(0x100)");
                 s = s.Replace("{High}", "0xFF");
                 s = s.Replace("{width2}", "int");
+            }
+            else if (width.Equals("ushort"))
+            {
+                s = s.Replace("{random}", "rand.Next(0x10000)");
+                s = s.Replace("{High}", "0xFFFF");
+                s = s.Replace("{width2}", "int");
+                
+            } else 
+            {
+                s = s.Replace("{random}", "rand.NextDouble()");
+                s = s.Replace("{High}", "1");
+                s = s.Replace("{width2}", width);
             }
 
             s = Filter(s, "{lumin}", "{/lumin}", hasLum);
