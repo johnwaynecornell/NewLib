@@ -1,0 +1,1 @@
+replace all ((q.a / L)) with ((q.a)) 
