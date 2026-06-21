@@ -1,6 +1,3 @@
-// MIT License
-// Copyright (c) 2024 John W. Cornell
-// See LICENSE file in the project root for full license information.
 using System;
 using System.Text;
 using System.Runtime.InteropServices;
@@ -152,6 +149,39 @@ public static explicit operator lum_b(bgr_d q)
 {
 	return new lum_b((byte)(q.d / bgr_d.Sqrt3 * 0xFF / 1));
 }
+public static explicit operator rgb_s(bgr_d q)
+{
+	return new rgb_s((ushort)(q.r * 0xFFFF / 1), (ushort)(q.g * 0xFFFF / 1), (ushort)(q.b * 0xFFFF / 1));
+}
+public static explicit operator bgr_s(bgr_d q)
+{
+	return new bgr_s((ushort)(q.r * 0xFFFF / 1), (ushort)(q.g * 0xFFFF / 1), (ushort)(q.b * 0xFFFF / 1));
+}
+public static explicit operator argb_s(bgr_d q)
+{
+	return new argb_s((ushort)(q.r * 0xFFFF / 1), (ushort)(q.g * 0xFFFF / 1), (ushort)(q.b * 0xFFFF / 1));
+}
+public static explicit operator abgr_s(bgr_d q)
+{
+	return new abgr_s((ushort)(q.r * 0xFFFF / 1), (ushort)(q.g * 0xFFFF / 1), (ushort)(q.b * 0xFFFF / 1));
+}
+public static explicit operator rgba_s(bgr_d q)
+{
+	return new rgba_s((ushort)(q.r * 0xFFFF / 1), (ushort)(q.g * 0xFFFF / 1), (ushort)(q.b * 0xFFFF / 1));
+}
+public static explicit operator rgbla_s(bgr_d q)
+{
+	double L=q.d;
+	return new rgbla_s((ushort)((q.r / L) * 0xFFFF / 1), (ushort)((q.g / L) * 0xFFFF / 1), (ushort)((q.b / L) * 0xFFFF / 1), (ushort)((L/Sqrt3) * 0xFFFF / 1));
+}
+public static explicit operator bgra_s(bgr_d q)
+{
+	return new bgra_s((ushort)(q.r * 0xFFFF / 1), (ushort)(q.g * 0xFFFF / 1), (ushort)(q.b * 0xFFFF / 1));
+}
+public static explicit operator lum_s(bgr_d q)
+{
+	return new lum_s((ushort)(q.d / bgr_d.Sqrt3 * 0xFFFF / 1));
+}
 public static implicit operator rgb_d(bgr_d q)
 {
 	return new rgb_d((double)(q.r), (double)(q.g), (double)(q.b));
@@ -258,7 +288,7 @@ public static implicit operator lum_f(bgr_d q)
 				return Math.Sqrt (r * r + g * g+ b * b);
 			}
 		}
-        public static double Sqrt3=Math.Sqrt(1*1*3);
+        public static double Sqrt3=Math.Sqrt((double) 1*1*3);
 
         public bgr_d Greyscale
         {

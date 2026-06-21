@@ -1,6 +1,3 @@
-// MIT License
-// Copyright (c) 2024 John W. Cornell
-// See LICENSE file in the project root for full license information.
 using System;
 using System.Text;
 using System.Runtime.InteropServices;
@@ -136,6 +133,45 @@ public static implicit operator bgra_b(lum_b q)
 {
 byte val = (byte) (q.v);
 	return new bgra_b(val, val, val);
+}
+public static implicit operator rgb_s(lum_b q)
+{
+ushort val = (ushort) (q.v * 0xFFFF / 0xFF);
+	return new rgb_s(val, val, val);
+}
+public static implicit operator bgr_s(lum_b q)
+{
+ushort val = (ushort) (q.v * 0xFFFF / 0xFF);
+	return new bgr_s(val, val, val);
+}
+public static implicit operator argb_s(lum_b q)
+{
+ushort val = (ushort) (q.v * 0xFFFF / 0xFF);
+	return new argb_s(val, val, val);
+}
+public static implicit operator abgr_s(lum_b q)
+{
+ushort val = (ushort) (q.v * 0xFFFF / 0xFF);
+	return new abgr_s(val, val, val);
+}
+public static implicit operator rgba_s(lum_b q)
+{
+ushort val = (ushort) (q.v * 0xFFFF / 0xFF);
+	return new rgba_s(val, val, val);
+}
+public static implicit operator rgbla_s(lum_b q)
+{
+ushort val = (ushort) (q.v * 0xFFFF / 0xFF);
+	return new rgba_s(val, val, val);
+}
+public static implicit operator bgra_s(lum_b q)
+{
+ushort val = (ushort) (q.v * 0xFFFF / 0xFF);
+	return new bgra_s(val, val, val);
+}
+public static implicit operator lum_s(lum_b q)
+{
+	return new lum_s((ushort)(q.v * 0xFFFF / 0xFF));
 }
 public static implicit operator rgb_d(lum_b q)
 {

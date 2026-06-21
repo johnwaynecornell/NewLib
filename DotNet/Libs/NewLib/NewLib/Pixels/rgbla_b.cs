@@ -1,6 +1,3 @@
-// MIT License
-// Copyright (c) 2024 John W. Cornell
-// See LICENSE file in the project root for full license information.
 using System;
 using System.Text;
 using System.Runtime.InteropServices;
@@ -171,6 +168,38 @@ public static explicit operator lum_b(rgbla_b q)
 {
 	return new lum_b((byte)(q.d / rgbla_b.Sqrt3));
 }
+public static explicit operator rgb_s(rgbla_b q)
+{
+	return new rgb_s((ushort)(q.r * q.l /0xFF * 0xFFFF / 0xFF), (ushort)(q.g * q.l /0xFF * 0xFFFF / 0xFF), (ushort)(q.b * q.l /0xFF * 0xFFFF / 0xFF));
+}
+public static explicit operator bgr_s(rgbla_b q)
+{
+	return new bgr_s((ushort)(q.r * q.l /0xFF * 0xFFFF / 0xFF), (ushort)(q.g * q.l /0xFF * 0xFFFF / 0xFF), (ushort)(q.b * q.l /0xFF * 0xFFFF / 0xFF));
+}
+public static implicit operator argb_s(rgbla_b q)
+{
+	return new argb_s((ushort)(q.r * q.l /0xFF * 0xFFFF / 0xFF), (ushort)(q.g * q.l /0xFF * 0xFFFF / 0xFF), (ushort)(q.b * q.l /0xFF * 0xFFFF / 0xFF), (ushort)(q.a * q.l /0xFF * 0xFFFF / 0xFF));
+}
+public static implicit operator abgr_s(rgbla_b q)
+{
+	return new abgr_s((ushort)(q.r * q.l /0xFF * 0xFFFF / 0xFF), (ushort)(q.g * q.l /0xFF * 0xFFFF / 0xFF), (ushort)(q.b * q.l /0xFF * 0xFFFF / 0xFF), (ushort)(q.a * q.l /0xFF * 0xFFFF / 0xFF));
+}
+public static implicit operator rgba_s(rgbla_b q)
+{
+	return new rgba_s((ushort)(q.r * q.l /0xFF * 0xFFFF / 0xFF), (ushort)(q.g * q.l /0xFF * 0xFFFF / 0xFF), (ushort)(q.b * q.l /0xFF * 0xFFFF / 0xFF), (ushort)(q.a * q.l /0xFF * 0xFFFF / 0xFF));
+}
+public static implicit operator rgbla_s(rgbla_b q)
+{
+	return new rgbla_s((ushort)(q.r * 0xFFFF / 0xFF), (ushort)(q.g * 0xFFFF / 0xFF), (ushort)(q.b * 0xFFFF / 0xFF), (ushort)(q.l * 0xFFFF / 0xFF), (ushort)(q.a * 0xFFFF / 0xFF));
+}
+public static implicit operator bgra_s(rgbla_b q)
+{
+	return new bgra_s((ushort)(q.r * q.l /0xFF * 0xFFFF / 0xFF), (ushort)(q.g * q.l /0xFF * 0xFFFF / 0xFF), (ushort)(q.b * q.l /0xFF * 0xFFFF / 0xFF), (ushort)(q.a * q.l /0xFF * 0xFFFF / 0xFF));
+}
+public static explicit operator lum_s(rgbla_b q)
+{
+	return new lum_s((ushort)(q.d / rgbla_b.Sqrt3 * 0xFFFF / 0xFF));
+}
 public static explicit operator rgb_d(rgbla_b q)
 {
 	return new rgb_d((double)(q.r * q.l /0xFF * 1 / (double)0xFF), (double)(q.g * q.l /0xFF * 1 / (double)0xFF), (double)(q.b * q.l /0xFF * 1 / (double)0xFF));
@@ -250,7 +279,7 @@ public static explicit operator lum_f(rgbla_b q)
 				return Math.Sqrt (r *l/0xFF* r *l/0xFF+ g*l/0xFF * g*l/0xFF+ b*l/0xFF * b*l/0xFF);
 			}
 		}
-        public static double Sqrt3=Math.Sqrt(0xFF*0xFF*3);
+        public static double Sqrt3=Math.Sqrt((double) 0xFF*0xFF*3);
 
         public rgbla_b Greyscale
         {

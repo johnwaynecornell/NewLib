@@ -89,6 +89,7 @@ namespace NewLib
 			return (argb_s) obj == this;
 		}
 
+        
 		public static argb_s operator +(argb_s a, ushort b)
 		{
 			return new argb_s (a.r + b,a.g + b,a.b + b,a.a + b);
@@ -152,7 +153,7 @@ public static explicit operator rgba_b(argb_s q)
 public static explicit operator rgbla_b(argb_s q)
 {
 	double L=q.d;
-	return new rgbla_b((byte)((q.r / L) * 0xFF / 0xFFFF), (byte)((q.g / L) * 0xFF / 0xFFFF), (byte)((q.b / L) * 0xFF / 0xFFFF), (byte)((L/Sqrt3) * 0xFF / 0xFFFF), (byte)((q.a / L) * 0xFF / 0xFFFF));
+	return new rgbla_b((byte)((q.r / L) * 0xFF / 0xFFFF), (byte)((q.g / L) * 0xFF / 0xFFFF), (byte)((q.b / L) * 0xFF / 0xFFFF), (byte)((L/Sqrt3) * 0xFF / 0xFFFF), (byte)((((q.a))) * 0xFF / 0xFFFF));
 }
 public static explicit operator bgra_b(argb_s q)
 {
@@ -181,7 +182,7 @@ public static implicit operator rgba_s(argb_s q)
 public static implicit operator rgbla_s(argb_s q)
 {
 	double L=q.d;
-	return new rgbla_s((ushort)((q.r / L)), (ushort)((q.g / L)), (ushort)((q.b / L)), (ushort)((L/Sqrt3)), (ushort)((q.a / L)));
+	return new rgbla_s((ushort)((q.r / L)), (ushort)((q.g / L)), (ushort)((q.b / L)), (ushort)((L/Sqrt3)), (ushort)((((q.a)))));
 }
 public static implicit operator bgra_s(argb_s q)
 {
@@ -214,7 +215,7 @@ public static implicit operator rgba_d(argb_s q)
 public static implicit operator rgbla_d(argb_s q)
 {
 	double L=q.d;
-	return new rgbla_d((double)((q.r / L) * 1 / (double)0xFFFF), (double)((q.g / L) * 1 / (double)0xFFFF), (double)((q.b / L) * 1 / (double)0xFFFF), (double)((L/Sqrt3) * 1 / (double)0xFFFF), (double)((q.a / L) * 1 / (double)0xFFFF));
+	return new rgbla_d((double)((q.r / L) * 1 / (double)0xFFFF), (double)((q.g / L) * 1 / (double)0xFFFF), (double)((q.b / L) * 1 / (double)0xFFFF), (double)((L/Sqrt3) * 1 / (double)0xFFFF), (double)((((q.a))) * 1 / (double)0xFFFF));
 }
 public static implicit operator bgra_d(argb_s q)
 {
@@ -247,7 +248,7 @@ public static implicit operator rgba_f(argb_s q)
 public static implicit operator rgbla_f(argb_s q)
 {
 	double L=q.d;
-	return new rgbla_f((float)((q.r / L) * 1 / (float)0xFFFF), (float)((q.g / L) * 1 / (float)0xFFFF), (float)((q.b / L) * 1 / (float)0xFFFF), (float)((L/Sqrt3) * 1 / (float)0xFFFF), (float)((q.a / L) * 1 / (float)0xFFFF));
+	return new rgbla_f((float)((q.r / L) * 1 / (float)0xFFFF), (float)((q.g / L) * 1 / (float)0xFFFF), (float)((q.b / L) * 1 / (float)0xFFFF), (float)((L/Sqrt3) * 1 / (float)0xFFFF), (float)((((q.a))) * 1 / (float)0xFFFF));
 }
 public static implicit operator bgra_f(argb_s q)
 {

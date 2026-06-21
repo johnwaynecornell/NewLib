@@ -95,7 +95,7 @@ namespace NewLib
 				return false;
 			return (rgbla_s) obj == this;
 		}
-
+		
 		public static rgbla_s operator +(rgbla_s a, ushort b)
 		{
 			return new rgbla_s (a.r + b,a.g + b,a.b + b,a.l + b,a.a + b);
