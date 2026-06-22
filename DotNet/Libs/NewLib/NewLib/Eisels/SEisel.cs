@@ -15,6 +15,8 @@ namespace NewLib
 		public delegate rgba_s PixOp (int x, int y);
 		public delegate void Rgba_iToRgba_s(int r, int g, int b, int a, out rgba_s pix);
 
+		public override Type PixelType => typeof(rgba_s);
+		
 		[ThreadStatic]
 		public static Rgba_iToRgba_s DefaultClampMode = ConvRgba_iToRgba_s;
 

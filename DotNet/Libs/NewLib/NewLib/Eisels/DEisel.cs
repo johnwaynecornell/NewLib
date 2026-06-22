@@ -24,6 +24,9 @@ namespace NewLib
 		
 		public override string PixelFormat => "rgba:float64";
 		public override Array Memory => m;
+
+		public override Type PixelType => typeof(rgba_d);
+		
 		
 		public DEisel(int width, int height)
 		{

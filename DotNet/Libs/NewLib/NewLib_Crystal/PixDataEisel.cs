@@ -1,9 +1,12 @@
 using System.Reflection;
 using System.IO;
+using System.Runtime.InteropServices;
 using CrystalCatalystLibrary.net;
 using CrystalSkia.net;
+using Lightning;
 using NewLib;
 using SkiaSharp;
+using Pixels = CrystalCatalystLibrary.net.Pixels;
 
 namespace NewLib_Skia;
 
@@ -119,6 +122,37 @@ public class PixDataEisel
         return WithPixDataView(eisel,  (data => PixDataSkia.WithCanvasView<T>(data, func, alphaType)));
     }
 
+    public static void SetEiselFromPixData(_Eisel eisel, PixData data)
+    {
+        ArgumentNullException.ThrowIfNull(eisel);
+        ArgumentNullException.ThrowIfNull(data);
+
+        PixData proxy;
+        if (data.pix_format != eisel.PixelFormat)
+        {
+            proxy = Pixels.ConvertPixelsPix(ref data, eisel.PixelFormat);
+        }
+
+        Type pixelType = eisel.PixelType;
+        
+        int sz = Marshal.SizeOf(pixelType);
+
+        using var lease = eisel.PixelLease();
+        _Threading.Batch.DistributeUneven((start, end, entry, param) =>
+        {
+            IntPtr dst = (IntPtr) (lease.Data + start * eisel.Width * sz);
+            IntPtr src = (IntPtr) (data.pix_data + start * eisel.Width * sz);
+            long l = (start - end) * eisel.Width * sz;
+            
+            byte[] buffer = new byte[l];
+
+            Marshal.Copy(src, buffer, 0, buffer.Length);
+            Marshal.Copy(buffer, 0, dst, buffer.Length);
+
+            return null;
+        }, 0, eisel.Height, null);
+        
+    }
 
     /// <summary>
     /// Loads an image from a file into a new <see cref="_Eisel"/> of the specified type.

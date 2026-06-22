@@ -19,7 +19,9 @@ namespace NewLib
 		
 		public override string PixelFormat => "rgba:float32";
 		public override Array Memory => m;
-		
+
+		public override Type PixelType => typeof(rgba_f);
+
 		public FEisel (int width, int height)
 		{
 			Height = height;
