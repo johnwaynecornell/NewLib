@@ -6,7 +6,6 @@ using CrystalSkia.net;
 using Lightning;
 using NewLib;
 using SkiaSharp;
-using Pixels = CrystalCatalystLibrary.net.Pixels;
 
 namespace NewLib_Skia;
 
@@ -32,6 +31,36 @@ public class PixDataEisel
             pix.pix_data = lease.Data;
             
             action(pix);
+        }
+    }
+    
+    /// <summary>
+    /// Executes an action with a temporary <see cref="PixData"/> view of the Array/>.
+    /// </summary>
+    /// <param name="array">The Arrat to view.</param>
+    /// <param name="action">The action to execute with the <see cref="PixData"/>.</param>
+    public static void WithPixDataView(Array array, Action<PixData> action)
+    {
+        ArgumentNullException.ThrowIfNull(array);
+        ArgumentNullException.ThrowIfNull(action);
+
+        PixData pixData = new PixData();
+        pixData.width = array.GetLength(0);
+        pixData.height = array.GetLength(1);
+        pixData.pix_format = Pixels_NewLib.pixFormatOf(array.GetType().GetElementType());
+
+        GCHandle handle = GCHandle.Alloc(array, GCHandleType.Pinned);
+        try
+        {
+            pixData.pix_data = handle.AddrOfPinnedObject();
+            pixData.pix_data_free = null;
+            
+            action(pixData);
+            
+        }
+        finally
+        {
+            handle.Free();
         }
     }
     
@@ -127,38 +156,96 @@ public class PixDataEisel
         ArgumentNullException.ThrowIfNull(eisel);
         ArgumentNullException.ThrowIfNull(data);
 
-        PixData proxy = new PixData();
-        
-        if (data.pix_format != eisel.PixelFormat)
+        PixData? proxy = null;
+
+        try
         {
-            proxy = Pixels.ConvertPixelsPix(ref data, eisel.PixelFormat);
+            PixData src = data;
+
+            if (data.pix_format != eisel.PixelFormat)
+            {
+                proxy = Pixels.ConvertPixelsPix(ref data, eisel.PixelFormat);
+                src = proxy.Value;
+            }
+
+            using var lease = eisel.PixelLease();
+            Pixels.CopyTo(ref src, lease.Data);
         }
-
-        Type pixelType = eisel.PixelType;
-        
-        int sz = Marshal.SizeOf(pixelType);
-
-        IntPtr data_ptr = proxy ? proxy.pix_data : data.pix_data;
-        
-        using var lease = eisel.PixelLease();
-        _Threading.Batch.DistributeUneven((start, end, entry, param) =>
+        finally
         {
-            IntPtr dst = (IntPtr) (lease.Data + start * eisel.Width * sz);
-            IntPtr src = (IntPtr) (data_ptr + start * eisel.Width * sz);
-            long l = (start - end) * eisel.Width * sz;
-            
-            byte[] buffer = new byte[l];
-
-            Marshal.Copy(src, buffer, 0, buffer.Length);
-            Marshal.Copy(buffer, 0, dst, buffer.Length);
-
-            return null;
-        }, 0, eisel.Height, null);
-        
-        if (proxy) proxy.Dispose();
-        
+            proxy?.Dispose();
+        }
     }
 
+    public static Array ToArray(PixData data)
+    {
+        Type pixType = Pixels_NewLib.pixType(Pixels_NewLib.pixTypeNameFor(data.pix_format));
+        Array Return = Array.CreateInstance(pixType, data.width, data.height);
+        WithPixDataView(Return, pixData =>
+        {
+            Pixels.CopyTo(ref pixData, data.pix_data);
+        });
+        
+        return Return;
+    }
+    
+    public static PixData FromArray(Array array)
+    {
+        PixData r = new PixData();
+        WithPixDataView(array, pixData =>
+        {
+            r = Pixels.CopyOrConvertPix(ref pixData);
+        });
+        
+        return r;
+    }
+
+    public static void GetPixelsArrayExplicit(PixData pix, Array Return)
+    {
+        ArgumentNullException.ThrowIfNull(pix);
+        ArgumentNullException.ThrowIfNull(Return);
+
+        if (Return.GetLength(0) != pix.width || Return.GetLength(1) != pix.height)
+        {
+            throw new ArgumentException(
+                $"Array dimensions ({Return.GetLength(0)}x{Return.GetLength(1)}) do not match PixData dimensions ({pix.width}x{pix.height})",
+                nameof(Return));
+        }
+
+        string expectedFormat = Pixels_NewLib.pixFormatOf(Return.GetType().GetElementType());
+        if (expectedFormat != pix.pix_format)
+        {
+            throw new ArgumentException(
+                $"Array element type does not match PixData format. Expected {expectedFormat}, got {pix.pix_format}",
+                nameof(Return));
+        }
+
+        WithPixDataView(Return, pixData => { Pixels.CopyTo(ref pix, pixData.pix_data); });
+    }
+
+    public static void SetPixelsArrayExplicit(PixData pix, Array Source)
+    {
+        ArgumentNullException.ThrowIfNull(pix);
+        ArgumentNullException.ThrowIfNull(Source);
+
+        if (Source.GetLength(0) != pix.width || Source.GetLength(1) != pix.height)
+        {
+            throw new ArgumentException(
+                $"Array dimensions ({Source.GetLength(0)}x{Source.GetLength(1)}) do not match PixData dimensions ({pix.width}x{pix.height})",
+                nameof(Source));
+        }
+
+        string expectedFormat = Pixels_NewLib.pixFormatOf(Source.GetType().GetElementType());
+        if (expectedFormat != pix.pix_format)
+        {
+            throw new ArgumentException(
+                $"Array element type does not match PixData format. Expected {expectedFormat}, got {pix.pix_format}",
+                nameof(Source));
+        }
+
+        WithPixDataView(Source, pixData => { Pixels.CopyFrom(ref pix, pixData.pix_data); });
+    }
+    
     /// <summary>
     /// Loads an image from a file into a new <see cref="_Eisel"/> of the specified type.
     /// </summary>
@@ -177,8 +264,11 @@ public class PixDataEisel
         var constructor = EiselType.GetConstructor(BindingFlags.Public | BindingFlags.Instance, null, new Type[] { typeof(int), typeof(int) }, null);
         if (constructor == null) throw new ArgumentException($"Type {EiselType.Name} does not have a public (int, int) constructor", nameof(EiselType));
 
+        PixData bmp_view = PixDataSkia.CreatePixDataView(bmp);
+        
         _Eisel A = (_Eisel)constructor.Invoke(new object[] { bmp.Width, bmp.Height });
-        PixDataEisel.WithCanvasView(A, (bitmap, canvas) => canvas.DrawBitmap(bmp, 0, 0));
+        
+        PixDataEisel.SetEiselFromPixData(A, bmp_view);
         
         return A;
     }
@@ -193,6 +283,4 @@ public class PixDataEisel
     {
         return (TEisel)LoadFromFile(file, typeof(TEisel));
     }
-
-
 }

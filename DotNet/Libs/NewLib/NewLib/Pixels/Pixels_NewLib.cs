@@ -2,7 +2,7 @@ using System;
 
 namespace NewLib;
 
-public class Pixels
+public class Pixels_NewLib
 {
     public static string[] pixNames = new[]{
         "abgr_b", "abgr_d", "abgr_f", "abgr_s",
@@ -14,9 +14,17 @@ public class Pixels
         "rgba_b", "rgba_d", "rgba_f", "rgba_s",
         "rgbla_b","rgbla_d","rgbla_f","rgbla_s",
     };
-
+    
+    public static Dictionary<Type, Type> PixelTypeMap = new()
+    {
+        { typeof(rgba_b), typeof(BEisel) },
+        { typeof(rgba_f), typeof(FEisel) },
+        { typeof(rgba_s), typeof(SEisel) },
+        { typeof(rgba_d), typeof(DEisel) },
+    };
+    
     public static Type pixType(string name)
-        => typeof(Pixels).Assembly.GetType("NewLib." + name);
+        => typeof(Pixels_NewLib).Assembly.GetType("NewLib." + name);
 
     // Returns the PixData format string for a NewLib pixel type name.
     // e.g. "rgba_b" → "rgba:int8",  "rgba_s" → "rgba:int16",
@@ -35,7 +43,7 @@ public class Pixels
         };
         return type.Length == 0 ? "" : $"{channels}:{type}";
     }
-
+    
     public static string pixFormatOf(Type t) => pixFormatOf(t.Name);
 
     // Returns the NewLib pixel type name for a PixData format string.
