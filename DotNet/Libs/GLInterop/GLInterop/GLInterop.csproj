@@ -1,0 +1,29 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <PropertyGroup>
+    <MyReferencePath>$(NewAge)\DotNet\Libs\lib\$(Configuration)\$(TargetFramework)</MyReferencePath>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- GTK widget is obsolete; GLWidget.cs is excluded from compilation -->
+    <Compile Remove="GLWidget.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <Reference Include="$(MyReferencePath)\JWCEssentials.net.dll" />
+    <Reference Include="$(MyReferencePath)\CrystalCatalystLibrary.net.dll" />
+    <Reference Include="$(MyReferencePath)\CrystalOpenGL.dll" />
+    <Reference Include="$(MyReferencePath)\Lightning.V1.dll" />
+    <Reference Include="$(MyReferencePath)\NewLib.dll" />
+    <Reference Include="$(MyReferencePath)\NewLib_Crystal.dll" />
+  </ItemGroup> 
+  <ItemGroup>
+    <PackageReference Include="Silk.NET.OpenGL" Version="2.22.0" />
+  </ItemGroup>
+  <Target Name="PostBuild" AfterTargets="PostBuildEvent">
+    <Exec Command="bash NewAge_stage.sh '$(MSBuildProjectName)' '$(MyReferencePath)' '$(OutputPath)/'" />
+  </Target>
+</Project>
