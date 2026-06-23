@@ -127,7 +127,8 @@ public class PixDataEisel
         ArgumentNullException.ThrowIfNull(eisel);
         ArgumentNullException.ThrowIfNull(data);
 
-        PixData proxy;
+        PixData proxy = new PixData();
+        
         if (data.pix_format != eisel.PixelFormat)
         {
             proxy = Pixels.ConvertPixelsPix(ref data, eisel.PixelFormat);
@@ -137,11 +138,13 @@ public class PixDataEisel
         
         int sz = Marshal.SizeOf(pixelType);
 
+        IntPtr data_ptr = proxy ? proxy.pix_data : data.pix_data;
+        
         using var lease = eisel.PixelLease();
         _Threading.Batch.DistributeUneven((start, end, entry, param) =>
         {
             IntPtr dst = (IntPtr) (lease.Data + start * eisel.Width * sz);
-            IntPtr src = (IntPtr) (data.pix_data + start * eisel.Width * sz);
+            IntPtr src = (IntPtr) (data_ptr + start * eisel.Width * sz);
             long l = (start - end) * eisel.Width * sz;
             
             byte[] buffer = new byte[l];
@@ -151,6 +154,8 @@ public class PixDataEisel
 
             return null;
         }, 0, eisel.Height, null);
+        
+        if (proxy) proxy.Dispose();
         
     }
 
