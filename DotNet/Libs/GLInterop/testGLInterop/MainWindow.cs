@@ -183,8 +183,8 @@ public partial class MainWindow
 
 		Init = true;
 
-		fragShader = Shader.ShaderFromPath ("Fragment.Shader", false);
-		vertShader = Shader.ShaderFromPath ("Vertex.Shader", true);
+		fragShader = Shader.ShaderFromPath (Path.Combine(NewLib.Utils.CallerPath, "Fragment.Shader"), false);
+		vertShader = Shader.ShaderFromPath (Path.Combine(NewLib.Utils.CallerPath, "Vertex.Shader"), true);
 
 		prog = new Program (vertShader, fragShader);
 

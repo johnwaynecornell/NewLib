@@ -147,11 +147,9 @@ namespace GLInterop
             gl.Enable(EnableCap.DepthTest);
             gl.DepthFunc(DepthFunction.Less);
             gl.Disable(EnableCap.CullFace);
-            
+            gl.Enable(EnableCap.Blend);
             gl.BlendFunc(BlendingFactor.SrcAlpha, BlendingFactor.OneMinusSrcAlpha);
             Error("gl.BlendFunc");
-            gl.Enable(EnableCap.Blend);
-            Error("glEnable(GL_BLEND)");
             
             //gl.Enable(EnableCap.CullFace);
             

@@ -50,8 +50,11 @@ public partial class MainWindow
     {
         if (_initialized) return;
         _initialized = true;
-
         // Add your initialization logic here (shaders, textures, buffers)
+        
+        //fragShader = Shader.ShaderFromPath (Path.Combine(NewLib.Utils.CallerPath, "Fragment.Shader"), false);
+        //vertShader = Shader.ShaderFromPath (Path.Combine(NewLib.Utils.CallerPath, "Vertex.Shader"), true);
+
         Console.WriteLine("GLInterop Template Initialized");
     }
 
