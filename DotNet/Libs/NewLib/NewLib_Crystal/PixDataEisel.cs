@@ -250,27 +250,21 @@ public class PixDataEisel
     /// Loads an image from a file into a new <see cref="_Eisel"/> of the specified type.
     /// </summary>
     /// <param name="file">Path to the image file.</param>
-    /// <param name="EiselType">The type of <see cref="_Eisel"/> to create (must have a constructor taking width and height).</param>
+    /// <param name="eiselType">The type of <see cref="_Eisel"/> to create (must have a constructor taking width and height).</param>
     /// <returns>A new <see cref="_Eisel"/> containing the image data.</returns>
     /// <exception cref="ArgumentException">Thrown if EiselType is not an <see cref="_Eisel"/> or lacks the required constructor.</exception>
-    public static _Eisel LoadFromFile(string file, Type EiselType)
+    public static _Eisel LoadFromFile(string file, Type eiselType)
     {
-        if (!typeof(_Eisel).IsAssignableFrom(EiselType))
-            throw new ArgumentException($"Type {EiselType.Name} does not inherit from _Eisel", nameof(EiselType));
-
         using SKBitmap bmp = SKBitmap.Decode(file);
         if (bmp == null) throw new IOException($"Failed to decode image from {file}");
 
-        var constructor = EiselType.GetConstructor(BindingFlags.Public | BindingFlags.Instance, null, new Type[] { typeof(int), typeof(int) }, null);
-        if (constructor == null) throw new ArgumentException($"Type {EiselType.Name} does not have a public (int, int) constructor", nameof(EiselType));
-
-        PixData bmp_view = PixDataSkia.CreatePixDataView(bmp);
+        _Eisel eisel = _Eisel.CreateEisel(eiselType, bmp.Width, bmp.Height);
         
-        _Eisel A = (_Eisel)constructor.Invoke(new object[] { bmp.Width, bmp.Height });
+        using PixData bmp_view = PixDataSkia.CreatePixDataView(bmp);
         
-        PixDataEisel.SetEiselFromPixData(A, bmp_view);
+        PixDataEisel.SetEiselFromPixData(eisel, bmp_view);
         
-        return A;
+        return eisel;
     }
 
     /// <summary>

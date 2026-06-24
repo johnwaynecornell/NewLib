@@ -2,6 +2,7 @@
 // Copyright (c) 2024 John W. Cornell
 // See LICENSE file in the project root for full license information.
 
+using System.Reflection;
 using System.Runtime.InteropServices;
 using Lightning.V1;
 
@@ -45,6 +46,27 @@ namespace NewLib
         {
             Lock();
             return new BitLease(memory_bits.AddrOfPinnedObject(), (lease => Unlock()));
+        }
+        
+        public static _Eisel CreateEisel(Type eiselType, int width, int height)
+        {
+            if (!typeof(_Eisel).IsAssignableFrom(eiselType))
+                throw new ArgumentException(
+                    $"Type {eiselType.Name} does not inherit from _Eisel",
+                    nameof(eiselType));
+
+            var constructor = eiselType.GetConstructor(
+                BindingFlags.Public | BindingFlags.Instance,
+                null,
+                new[] { typeof(int), typeof(int) },
+                null);
+
+            if (constructor == null)
+                throw new ArgumentException(
+                    $"Type {eiselType.Name} does not have a public (int, int) constructor",
+                    nameof(eiselType));
+
+            return (_Eisel)constructor.Invoke(new object[] { width, height });
         }
     }
 }
