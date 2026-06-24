@@ -204,6 +204,13 @@ public class PixDataEisel
     {
         ArgumentNullException.ThrowIfNull(pix);
         ArgumentNullException.ThrowIfNull(Return);
+        
+        if (Return.Rank != 2)
+        {
+            throw new ArgumentException(
+                $"Array must be two-dimensional, got {Return.Rank} dimensions",
+                nameof(Return));
+        }
 
         if (Return.GetLength(0) != pix.width || Return.GetLength(1) != pix.height)
         {
@@ -219,6 +226,12 @@ public class PixDataEisel
                 $"Array element type does not match PixData format. Expected {expectedFormat}, got {pix.pix_format}",
                 nameof(Return));
         }
+        
+        IntPtr expectedLength = PixFormats.GetExpectedByteLength(expectedFormat, pix.width, pix.height);
+        
+        if (pix.pix_data_length != expectedLength) throw new ArgumentException(
+            $"Array length ({pix.pix_data_length}) does not match expected length ({expectedLength})",
+            nameof(Return));
 
         WithPixDataView(Return, pixData => { Pixels.CopyTo(ref pix, pixData.pix_data); });
     }
@@ -228,6 +241,13 @@ public class PixDataEisel
         ArgumentNullException.ThrowIfNull(pix);
         ArgumentNullException.ThrowIfNull(Source);
 
+        if (Source.Rank != 2)
+        {
+            throw new ArgumentException(
+                $"Array must be two-dimensional, got {Source.Rank} dimensions",
+                nameof(Source));
+        }
+        
         if (Source.GetLength(0) != pix.width || Source.GetLength(1) != pix.height)
         {
             throw new ArgumentException(
@@ -242,7 +262,13 @@ public class PixDataEisel
                 $"Array element type does not match PixData format. Expected {expectedFormat}, got {pix.pix_format}",
                 nameof(Source));
         }
-
+        
+        IntPtr expectedLength = PixFormats.GetExpectedByteLength(expectedFormat, pix.width, pix.height);
+        
+        if (pix.pix_data_length != expectedLength) throw new ArgumentException(
+            $"Array length ({pix.pix_data_length}) does not match expected length ({expectedLength})",
+            nameof(Source));
+        
         WithPixDataView(Source, pixData => { Pixels.CopyFrom(ref pix, pixData.pix_data); });
     }
     
