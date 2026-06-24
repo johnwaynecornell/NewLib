@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information.
 using System;
 using System.IO;
+using System.Reflection;
 using System.Text;
 using CrystalCatalystLibrary.net;
 using CrystalSkia.net;
@@ -56,7 +57,7 @@ public class MainWindow
 		try 
 		{
 			// LoadFromFile handles decoding and ushort conversion
-			A = PixDataEisel.LoadFromFile<SEisel>("Lion.jpg");
+			A = PixDataEisel.LoadFromFile<SEisel>(Path.Combine(Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location), "Lion.jpg"));
 			w = A.Width;
 			h = A.Height;
 		}

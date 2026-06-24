@@ -3,6 +3,7 @@
 // See LICENSE file in the project root for full license information.
 using System;
 using System.IO;
+using System.Reflection;
 using System.Text;
 using CrystalCatalystLibrary.net;
 using CrystalSkia.net;
@@ -120,7 +121,7 @@ public class MainWindow
 		
 		//Test ();
 
-		A = (BEisel) PixDataEisel.LoadFromFile("Lion.jpg", typeof(BEisel));
+		A = (BEisel) PixDataEisel.LoadFromFile(Path.Combine(Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location), "Lion.jpg"), typeof(BEisel));
 		
 		BEisel B = new BEisel (A.Width * 2, A.Height);
 
