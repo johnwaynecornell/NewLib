@@ -121,7 +121,7 @@ public class MainWindow
 		
 		//Test ();
 
-		A = (BEisel) PixDataEisel.LoadFromFile(Path.Combine(Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location), "Lion.jpg"), typeof(BEisel));
+		A = (BEisel) PixDataEisel.LoadFromFile(Path.Combine(NewLib.Utils.CallerPath, "Lion.jpg"), typeof(BEisel));
 		
 		BEisel B = new BEisel (A.Width * 2, A.Height);
 

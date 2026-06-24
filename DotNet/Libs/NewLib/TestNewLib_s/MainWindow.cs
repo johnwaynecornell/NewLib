@@ -57,7 +57,7 @@ public class MainWindow
 		try 
 		{
 			// LoadFromFile handles decoding and ushort conversion
-			A = PixDataEisel.LoadFromFile<SEisel>(Path.Combine(Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location), "Lion.jpg"));
+			A = PixDataEisel.LoadFromFile<SEisel>(Path.Combine(NewLib.Utils.CallerPath, "Lion.jpg"));
 			w = A.Width;
 			h = A.Height;
 		}

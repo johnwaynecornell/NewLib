@@ -2,6 +2,7 @@
 // Copyright (c) 2024 John W. Cornell
 // See LICENSE file in the project root for full license information.
 using System;
+using System.Reflection;
 
 namespace NewLib
 {
@@ -20,5 +21,8 @@ namespace NewLib
 
             return String.Format("{0:00}:{1:00}:{2:00}:{3:00.000000}", D, H, M, Time);
         }
+        
+        public static String CallerPath => Path.GetDirectoryName(Assembly.GetCallingAssembly().Location);
+        public static String CallerPathName => Path.GetFileName(Assembly.GetCallingAssembly().Location);
     }
 }
