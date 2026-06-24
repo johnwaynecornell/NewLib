@@ -54,7 +54,7 @@ namespace GLInterop
 
 			this.PixelType = PixelType;
 			
-			if (GLPixFormatMap.TryGetUploadFormat(NewLib.Pixels.pixFormatOf(PixelType), out var ifmt, out var fmt, out var dt))
+			if (GLPixFormatMap.TryGetUploadFormat(Pixels_NewLib.pixFormatOf(PixelType), out var ifmt, out var fmt, out var dt))
 			{
 				internal_format = (int)ifmt;
 				format          = (int)fmt;

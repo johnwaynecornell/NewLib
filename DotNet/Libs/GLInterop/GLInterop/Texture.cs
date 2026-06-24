@@ -64,7 +64,7 @@ namespace GLInterop
         /// Defaults to rgba_b if the type is not recognised.
         /// </summary>
         public Texture(int Width, int Height, Type PixelType)
-            : this(Width, Height, NewLib.Pixels.pixFormatOf(PixelType) is { Length: > 0 } pf ? pf : "rgba:int8")
+            : this(Width, Height, Pixels_NewLib.pixFormatOf(PixelType) is { Length: > 0 } pf ? pf : "rgba:int8")
         {
             this.PixelType = PixelType;
         }
@@ -252,10 +252,10 @@ namespace GLInterop
 
         private static Type ResolvePixelType(string pixFormat)
         {
-            string name = NewLib.Pixels.pixTypeNameFor(pixFormat);
+            string name = Pixels_NewLib.pixTypeNameFor(pixFormat);
             if (name.Length > 0)
             {
-                var t = NewLib.Pixels.pixType(name);
+                var t = Pixels_NewLib.pixType(name);
                 if (t != null) return t;
             }
             return typeof(rgba_b);
