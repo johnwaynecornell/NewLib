@@ -10,6 +10,7 @@ namespace TestNewLib_s
 {
 	class Program
 	{
+		[STAThread]
 		public static void Main(string[] args)
 		{
 			// Initialize threading batch for parallel operations in NewLib

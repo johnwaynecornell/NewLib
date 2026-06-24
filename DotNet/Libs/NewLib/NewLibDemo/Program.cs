@@ -7,6 +7,7 @@ namespace NewLibDemo;
 
 class Program
 {
+    [STAThread]
     static void Main(string[] args)
     {
         Console.WriteLine("=== NewLib Demonstration ===");

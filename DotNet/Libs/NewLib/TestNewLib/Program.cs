@@ -11,6 +11,7 @@ namespace TestNewLib
 {
 	class MainClass
 	{
+		[STAThread]
 		public static void Main(string[] args)
 		{
 			_Threading.Batch.batch = new _Threading.Batch(8);

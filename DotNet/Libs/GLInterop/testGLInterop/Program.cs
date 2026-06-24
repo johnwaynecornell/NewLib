@@ -9,6 +9,7 @@ namespace testGLInterop
 {
     class MainClass
     {
+        [STAThread]
         public static void Main (string[] args)
         {
             Vec3D_d t = new Vec3D_d(1,1,1);

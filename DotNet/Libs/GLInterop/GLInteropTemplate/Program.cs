@@ -6,8 +6,9 @@ using NewLib;
 
 namespace GLInteropTemplate
 {
-    class Program
+	class Program
     {
+        [STAThread]
         public static void Main(string[] args)
         {
             Application.Init(args);
