@@ -150,12 +150,6 @@ namespace GLInterop
             gl.Enable(EnableCap.Blend);
             gl.BlendFunc(BlendingFactor.SrcAlpha, BlendingFactor.OneMinusSrcAlpha);
             Error("gl.BlendFunc");
-            
-            //gl.Enable(EnableCap.CullFace);
-            
-            //gl.Enable(EnableCap.CullFace);
-            //gl.CullFace(TriangleFace.Back);
-            //gl.FrontFace(FrontFaceDirection.Ccw);
         }
 
         public static void EndSceen() => Silk.Flush();
@@ -230,19 +224,16 @@ namespace GLInterop
             => CreateTexture2(Width, Height,
                (int)InternalFormat.Rgba8, (int)PixelFormat.Rgba, (int)PixelType.UnsignedByte);
 
-        public static uint CreateTexture2(int Width, int Height, int internal_format, int format, int datatype)
+        public static uint CreateTexture2(int width, int height, int internalFormat, int format, int dataType)
         {
-            var gl = Silk;
-            int prev = GLHelper.GetInteger(gl, GetPName.TextureBinding2D);
-            uint t = gl.GenTexture();
-            gl.BindTexture(TextureTarget.Texture2D, t);
-            GLBridges.TexImage2D(gl, TextureTarget.Texture2D, 0,
-                (InternalFormat)internal_format, (uint)Width, (uint)Height, 0,
-                (PixelFormat)format, (PixelType)datatype, IntPtr.Zero);
-            gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMinFilter, (int)TextureMinFilter.Linear);
-            gl.TexParameter(TextureTarget.Texture2D, TextureParameterName.TextureMagFilter, (int)TextureMagFilter.Linear);
-            gl.BindTexture(TextureTarget.Texture2D, (uint)prev);
-            return t;
+            return GLTextureHelper.CreateTexture2D(
+                Silk,
+                width,
+                height,
+                (InternalFormat)internalFormat,
+                (PixelFormat)format,
+                (PixelType)dataType);
+            
         }
 
         public static void DestroyTexture(uint Texture) => Silk.DeleteTexture(Texture);
@@ -270,9 +261,9 @@ namespace GLInterop
             var gl = Silk;
             int prev = GLHelper.GetInteger(gl, GetPName.TextureBinding2D);
             gl.BindTexture(TextureTarget.Texture2D, Texture);
-            GLBridges.TexImage2D(gl, TextureTarget.Texture2D, 0,
-                (InternalFormat)internal_format, (uint)Width, (uint)Height, 0,
-                (PixelFormat)format, (PixelType)data_type, Mem);
+            
+            GLBridges.TexSubImage2D(gl, TextureTarget.Texture2D, 0, 0, 0,
+                (uint)Width, (uint)Height, (PixelFormat)format, (PixelType)data_type, Mem);
             gl.BindTexture(TextureTarget.Texture2D, (uint)prev);
         }
 
@@ -415,8 +406,8 @@ namespace GLInterop
         {
             var gl = Silk;
             gl.BindTexture(TextureTarget.Texture3D, TEXTURE);
-            GLBridges.TexImage3D(gl, TextureTarget.Texture3D, 0, (InternalFormat)internal_format,
-                (uint)Width, (uint)Height, (uint)Depth, 0,
+            GLBridges.TexSubImage3D(gl, TextureTarget.Texture3D, 0, 0, 0, 0,
+                (uint)Width, (uint)Height, (uint)Depth,
                 (PixelFormat)format, (PixelType)type, Mem);
         }
 

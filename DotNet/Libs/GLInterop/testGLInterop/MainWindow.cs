@@ -105,7 +105,9 @@ public partial class MainWindow
 
 		double z = -25;
 		
-		camera.Compute(1, Eye.Mono);
+		int winW, winH;
+		wnd.GetSize(out winW, out winH);
+		camera.Compute((double)winW / winH, Eye.Mono);
 
 		for ( z = -10; z >= -500; z -= 10)
 		{
@@ -425,12 +427,8 @@ public partial class MainWindow
 		Mat3D_d TreeM = Mat3D_d.Identity;
 	
 
-		Mat3D_d view = Mat3D_d.Identity;
 		Mat3D_d v = Mat3D_d.Identity;
-
-		view = v;
-
-		camera.Compute(1.0, Eye.Mono);
+		camera.Compute((double)w / h, Eye.Mono);
 
 		v = camera.ViewMatrix;
 
@@ -487,11 +485,15 @@ public partial class MainWindow
 		world = world2;
 		Mat3D_d v = Mat3D_d.Identity;
 		prog.Use ();
+		
 		T2.Sampler.Bind(T2);
 		GLInterop.GL.LoadMatrix (prog.Handle, "modelViewMatrix", ref v);
 
 		T2.Sampler.SamplerUniform(prog, "gSampler");
 
+		//B2.Bind();
+		//B2.Data (world.ToArray(), System.Runtime.InteropServices.Marshal.SizeOf(typeof(BasicVertex)) * world.Count);
+		
 		this.v2.Bind();
 
 		GL.DrawArrays (0, world.Count);
