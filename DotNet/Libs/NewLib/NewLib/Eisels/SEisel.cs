@@ -7,16 +7,11 @@ using Lightning;
 namespace NewLib
 {
 	[Serializable]
-	public class SEisel : _Eisel
+	public class SEisel : Eisel
 	{
-		public override string PixelFormat => "rgba:int16";
-		public override Array Memory => m;
-		
 		public delegate rgba_s PixOp (int x, int y);
 		public delegate void Rgba_iToRgba_s(int r, int g, int b, int a, out rgba_s pix);
 
-		public override Type PixelType => typeof(rgba_s);
-		
 		[ThreadStatic]
 		public static Rgba_iToRgba_s DefaultClampMode = ConvRgba_iToRgba_s;
 
@@ -53,7 +48,11 @@ namespace NewLib
 			pix.a = (ushort)(a);
 		}
 
-		public rgba_s[,] m;
+		public rgba_s[,] m
+		{
+			get => (rgba_s[,])Memory;
+			set => Memory = value;
+		}
 		
 		public rgba_s[,] _m
 		{
@@ -62,30 +61,18 @@ namespace NewLib
 			}
 		}
 		
-		public SEisel (int width, int height)
+		public SEisel (int width, int height) : base(width, height, typeof(rgba_s))
 		{
-			Height = height;
-			Width = width;
-
-			_m = new rgba_s[Height, Width];
 		}
 		
-		public SEisel (rgba_s[,] m, bool clone = false)
+		public SEisel (rgba_s[,] m, bool clone = false) : base(m.GetLength(1), m.GetLength(0), typeof(rgba_s))
 		{
-			Height = m.GetLength(0);
-			Width = m.GetLength(1);
-
 			if (clone) _m = (rgba_s[,]) m.Clone();
 			else _m = m;
 		}
 		
-		public SEisel (SEisel Input)
+		public SEisel (SEisel Input) : base(Input.Width, Input.Height, typeof(rgba_s))
 		{
-			Height = Input.Height;
-			Width = Input.Width;
-
-			_m = new rgba_s[Height, Width];
-
 			progress = 0;
 
 			_Threading.Batch.DistributeUneven ((ly, hy, e, p) => {

@@ -8,48 +8,36 @@ using Lightning;
 namespace NewLib
 {
    	[Serializable]
-	public class FEisel : _Eisel
+	public class FEisel : Eisel
 	{
 		public delegate rgba_f PixOp (int x, int y);
 
-		public rgba_f[,] m;
+		public rgba_f[,] m
+		{
+			get => (rgba_f[,])Memory;
+			set => Memory = value;
+		}
+
 		public Rect MyRect;
 
 		public AlphaMode alphaMode = AlphaMode.SRC_ALPHA;
-		
-		public override string PixelFormat => "rgba:float32";
-		public override Array Memory => m;
 
-		public override Type PixelType => typeof(rgba_f);
-
-		public FEisel (int width, int height)
+		public FEisel (int width, int height) : base(width, height, typeof(rgba_f))
 		{
-			Height = height;
-			Width = width;
-
 			MyRect =new Rect(0,0,Width,Height);
-			
-			m = new rgba_f[Height, Width];
 		}
 		
-		public FEisel (rgba_f[,] m, bool clone = false)
+		public FEisel (rgba_f[,] m, bool clone = false) : base(m.GetLength(1), m.GetLength(0), typeof(rgba_f))
 		{
-			Height = m.GetLength(0);
-			Width = m.GetLength(1);
-
 			if (clone) this.m = (rgba_f[,]) m.Clone();
 			else this.m = m;
 		}
 		
-		public FEisel (FEisel Input)
+		public FEisel (FEisel Input) : base(Input.Width, Input.Height, typeof(rgba_f))
 		{
-			Height = Input.Height;
-			Width = Input.Width;
-
+			
 			MyRect =new Rect(0,0,Width,Height);
 			
-			m = new rgba_f[Height, Width];
-
 			progress = 0;
 
 			_Threading.Batch.DistributeUneven ((ly, hy, entry, p) => {

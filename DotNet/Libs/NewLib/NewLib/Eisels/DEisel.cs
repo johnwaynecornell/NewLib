@@ -10,11 +10,16 @@ namespace NewLib
 {
 
 	[Serializable]
-	public class DEisel : _Eisel
+	public class DEisel : Eisel
 	{
 		public delegate rgba_d PixOp(int x, int y);
 
-		public rgba_d[,] m;
+		public rgba_d[,] m
+		{
+			get => (rgba_d[,])Memory;
+			set => Memory = value;
+		}
+
 		public Rect MyRect;
 
 		public AlphaMode alphaMode = AlphaMode.SRC_ALPHA;
@@ -22,39 +27,20 @@ namespace NewLib
 		public int mipLevel = 0;
 		public DEisel mip = null;
 		
-		public override string PixelFormat => "rgba:float64";
-		public override Array Memory => m;
-
-		public override Type PixelType => typeof(rgba_d);
-		
-		
-		public DEisel(int width, int height)
+		public DEisel(int width, int height) : base(width, height, typeof(rgba_d))
 		{
-			Height = height;
-			Width = width;
-
 			MyRect = new Rect(0, 0, Width, Height);
-
-			m = new rgba_d[Height, Width];
 		}
 
-		public DEisel(rgba_d[,] m, bool clone = false)
+		public DEisel(rgba_d[,] m, bool clone = false) : base(m.GetLength(1), m.GetLength(0), typeof(rgba_d))
 		{
-			Height = m.GetLength(0);
-			Width = m.GetLength(1);
-
 			if (clone) this.m = (rgba_d[,]) m.Clone();
 			else this.m = m;
 		}
 		
-		public DEisel(DEisel Input)
-		{
-			Height = Input.Height;
-			Width = Input.Width;
-
+		public DEisel(DEisel Input) : base(Input.Width, Input.Height, typeof(rgba_d))
+		{		
 			MyRect = new Rect(0, 0, Width, Height);
-
-			m = new rgba_d[Height, Width];
 
 			progress = 0;
 

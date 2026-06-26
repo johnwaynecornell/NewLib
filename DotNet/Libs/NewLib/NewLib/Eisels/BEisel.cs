@@ -7,13 +7,8 @@ using Lightning;
 namespace NewLib
 {
 	[Serializable]
-	public class BEisel : _Eisel
+	public class BEisel : Eisel
 	{
-		public override string PixelFormat => "rgba:int8";
-		public override Array Memory => m;
-
-		public override Type PixelType => typeof(rgba_b);
-
 		public delegate rgba_b PixOp (int x, int y);
 		public delegate void Rgba_iToRgba_b(int r, int g, int b, int a, out rgba_b pix);
 
@@ -58,7 +53,11 @@ namespace NewLib
 			pix.a = (byte)(a >> 8);
 		}
 
-		public rgba_b[,] m;
+		public rgba_b[,] m
+		{
+			get => (rgba_b[,])Memory;
+			set => Memory = value;
+		}
 		
 		public rgba_b[,] _m
 		{
@@ -67,7 +66,7 @@ namespace NewLib
 			}
 		}
 		
-		public BEisel (int width, int height)
+		public BEisel (int width, int height) : base(width, height, typeof(rgba_b))
 		{
 			Height = height;
 			Width = width;
@@ -75,22 +74,14 @@ namespace NewLib
 			_m = new rgba_b[Height, Width];
 		}
 		
-		public BEisel (rgba_b[,] m, bool clone = false)
+		public BEisel (rgba_b[,] m, bool clone = false) : base(m.GetLength(1), m.GetLength(0), typeof(rgba_b))
 		{
-			Height = m.GetLength(0);
-			Width = m.GetLength(1);
-
 			if (clone) _m = (rgba_b[,]) m.Clone();
 			else _m = m;
 		}
 		
-		public BEisel (BEisel Input)
+		public BEisel (BEisel Input) : base(Input.Width, Input.Height, typeof(rgba_b))
 		{
-			Height = Input.Height;
-			Width = Input.Width;
-
-			_m = new rgba_b[Height, Width];
-
 			progress = 0;
 
 			_Threading.Batch.DistributeUneven ((ly, hy, e, p) => {

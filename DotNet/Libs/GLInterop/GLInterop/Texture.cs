@@ -143,8 +143,8 @@ namespace GLInterop
             SetPixelsFromEisel(lease.Data, E.PixelFormat, E.Width, E.Height);
         }
 
-        /// <summary>Upload from any _Eisel subclass using its PixelFormat string.</summary>
-        public void SetPixels(_Eisel e)
+        /// <summary>Upload from any Eisel subclass using its PixelFormat string.</summary>
+        public void SetPixels(Eisel e)
         {
             using var lease = e.PixelLease();
             SetPixelsFromEisel(lease.Data, e.PixelFormat, e.Width, e.Height);
@@ -196,8 +196,8 @@ namespace GLInterop
         /// <summary>Readback into a DEisel (rgba:float64).</summary>
         public void GetPixels(DEisel E) => GetPixelsIntoEisel(E);
 
-        /// <summary>Readback into any _Eisel subclass using its PixelFormat string.</summary>
-        public void GetPixels(_Eisel e) => GetPixelsIntoEisel(e);
+        /// <summary>Readback into any Eisel subclass using its PixelFormat string.</summary>
+        public void GetPixels(Eisel e) => GetPixelsIntoEisel(e);
 
         // ── Helpers ──────────────────────────────────────────────────────────
 
@@ -207,7 +207,7 @@ namespace GLInterop
             GLTextureHelper.WritePixels(GLInteropContext.SilkGL, Handle, pd);
         }
 
-        private void GetPixelsIntoEisel(_Eisel e)
+        private void GetPixelsIntoEisel(Eisel e)
         {
             using var result = GLTextureHelper.ReadPixels(GLInteropContext.SilkGL, Handle, e.PixelFormat);
             if (result)

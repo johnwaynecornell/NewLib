@@ -12,11 +12,11 @@ namespace NewLib_Skia;
 public class PixDataEisel
 {
     /// <summary>
-    /// Executes an action with a temporary <see cref="PixData"/> view of the <see cref="_Eisel"/>.
+    /// Executes an action with a temporary <see cref="PixData"/> view of the <see cref="Eisel"/>.
     /// </summary>
     /// <param name="eisel">The eisel to view.</param>
     /// <param name="action">The action to execute with the <see cref="PixData"/>.</param>
-    public static void WithPixDataView(_Eisel eisel, Action<PixData> action)
+    public static void WithPixDataView(Eisel eisel, Action<PixData> action)
     {
         ArgumentNullException.ThrowIfNull(eisel);
         ArgumentNullException.ThrowIfNull(action);
@@ -65,13 +65,13 @@ public class PixDataEisel
     }
     
     /// <summary>
-    /// Executes a function with a temporary <see cref="PixData"/> view of the <see cref="_Eisel"/> and returns its result.
+    /// Executes a function with a temporary <see cref="PixData"/> view of the <see cref="Eisel"/> and returns its result.
     /// </summary>
     /// <typeparam name="T">The return type of the function.</typeparam>
     /// <param name="eisel">The eisel to view.</param>
     /// <param name="func">The function to execute with the <see cref="PixData"/>.</param>
     /// <returns>The result of the function.</returns>
-    public static T WithPixDataView<T>(_Eisel eisel, Func<PixData, T> func)
+    public static T WithPixDataView<T>(Eisel eisel, Func<PixData, T> func)
     {
         ArgumentNullException.ThrowIfNull(eisel);
         ArgumentNullException.ThrowIfNull(func);
@@ -91,12 +91,12 @@ public class PixDataEisel
 
     
     /// <summary>
-    /// Executes an action with a temporary <see cref="SKBitmap"/> view of the <see cref="_Eisel"/>.
+    /// Executes an action with a temporary <see cref="SKBitmap"/> view of the <see cref="Eisel"/>.
     /// </summary>
     /// <param name="eisel">The eisel to view.</param>
     /// <param name="action">The action to execute with the <see cref="SKBitmap"/>.</param>
     /// <param name="alphaType">Optional alpha type for the bitmap view.</param>
-    public static void WithBitmapView(_Eisel eisel, Action<SKBitmap> action, SKAlphaType? alphaType = null)
+    public static void WithBitmapView(Eisel eisel, Action<SKBitmap> action, SKAlphaType? alphaType = null)
     {
         ArgumentNullException.ThrowIfNull(eisel);
         ArgumentNullException.ThrowIfNull(action);
@@ -106,14 +106,14 @@ public class PixDataEisel
     }
 
     /// <summary>
-    /// Executes a function with a temporary <see cref="SKBitmap"/> view of the <see cref="_Eisel"/> and returns its result.
+    /// Executes a function with a temporary <see cref="SKBitmap"/> view of the <see cref="Eisel"/> and returns its result.
     /// </summary>
     /// <typeparam name="T">The return type of the function.</typeparam>
     /// <param name="eisel">The eisel to view.</param>
     /// <param name="func">The function to execute with the <see cref="SKBitmap"/> and return a result.</param>
     /// <param name="alphaType">Optional alpha type for the bitmap view.</param>
     /// <returns>The result of the function.</returns>
-    public static T WithBitmapView<T>(_Eisel eisel, Func<SKBitmap, T> func, SKAlphaType? alphaType = null)
+    public static T WithBitmapView<T>(Eisel eisel, Func<SKBitmap, T> func, SKAlphaType? alphaType = null)
     {
         ArgumentNullException.ThrowIfNull(eisel);
         ArgumentNullException.ThrowIfNull(func);
@@ -122,12 +122,12 @@ public class PixDataEisel
     }
 
     /// <summary>
-    /// Executes an action with a temporary <see cref="SKCanvas"/> targeting the <see cref="_Eisel"/>.
+    /// Executes an action with a temporary <see cref="SKCanvas"/> targeting the <see cref="Eisel"/>.
     /// </summary>
     /// <param name="eisel">The eisel to draw on.</param>
     /// <param name="action">The action to execute with the <see cref="SKBitmap"/> and <see cref="SKCanvas"/>.</param>
     /// <param name="alphaType">Optional alpha type for the bitmap view.</param>
-    public static void WithCanvasView(_Eisel eisel, Action<SKBitmap, SKCanvas> action, SKAlphaType? alphaType = null)
+    public static void WithCanvasView(Eisel eisel, Action<SKBitmap, SKCanvas> action, SKAlphaType? alphaType = null)
     {
         ArgumentNullException.ThrowIfNull(eisel);
         ArgumentNullException.ThrowIfNull(action);
@@ -136,14 +136,14 @@ public class PixDataEisel
     }
 
     /// <summary>
-    /// Executes a function with a temporary <see cref="SKCanvas"/> targeting the <see cref="_Eisel"/> and returns its result.
+    /// Executes a function with a temporary <see cref="SKCanvas"/> targeting the <see cref="Eisel"/> and returns its result.
     /// </summary>
     /// <typeparam name="T">The return type of the function.</typeparam>
     /// <param name="eisel">The eisel to draw on.</param>
     /// <param name="func">The function to execute with the <see cref="SKBitmap"/> and <see cref="SKCanvas"/> and return a result.</param>
     /// <param name="alphaType">Optional alpha type for the bitmap view.</param>
     /// <returns>The result of the function.</returns>
-    public static T WithCanvasView<T>(_Eisel eisel, Func<SKBitmap, SKCanvas, T> func, SKAlphaType? alphaType = null)
+    public static T WithCanvasView<T>(Eisel eisel, Func<SKBitmap, SKCanvas, T> func, SKAlphaType? alphaType = null)
     {
         ArgumentNullException.ThrowIfNull(eisel);
         ArgumentNullException.ThrowIfNull(func);
@@ -151,7 +151,7 @@ public class PixDataEisel
         return WithPixDataView(eisel,  (data => PixDataSkia.WithCanvasView<T>(data, func, alphaType)));
     }
 
-    public static void SetEiselFromPixData(_Eisel eisel, PixData data)
+    public static void SetEiselFromPixData(Eisel eisel, PixData data)
     {
         ArgumentNullException.ThrowIfNull(eisel);
         ArgumentNullException.ThrowIfNull(data);
@@ -273,18 +273,18 @@ public class PixDataEisel
     }
     
     /// <summary>
-    /// Loads an image from a file into a new <see cref="_Eisel"/> of the specified type.
+    /// Loads an image from a file into a new <see cref="Eisel"/> of the specified type.
     /// </summary>
     /// <param name="file">Path to the image file.</param>
-    /// <param name="eiselType">The type of <see cref="_Eisel"/> to create (must have a constructor taking width and height).</param>
-    /// <returns>A new <see cref="_Eisel"/> containing the image data.</returns>
-    /// <exception cref="ArgumentException">Thrown if EiselType is not an <see cref="_Eisel"/> or lacks the required constructor.</exception>
-    public static _Eisel LoadFromFile(string file, Type eiselType)
+    /// <param name="eiselType">The type of <see cref="Eisel"/> to create (must have a constructor taking width and height).</param>
+    /// <returns>A new <see cref="Eisel"/> containing the image data.</returns>
+    /// <exception cref="ArgumentException">Thrown if EiselType is not an <see cref="Eisel"/> or lacks the required constructor.</exception>
+    public static Eisel LoadFromFile(string file, Type eiselType)
     {
         using SKBitmap bmp = SKBitmap.Decode(file);
         if (bmp == null) throw new IOException($"Failed to decode image from {file}");
 
-        _Eisel eisel = _Eisel.CreateEisel(eiselType, bmp.Width, bmp.Height);
+        Eisel eisel = Eisel.CreateEisel(bmp.Width, bmp.Height, eiselType);
         
         using PixData bmp_view = PixDataSkia.CreatePixDataView(bmp);
         
@@ -292,14 +292,44 @@ public class PixDataEisel
         
         return eisel;
     }
+    
+    public static void SaveToFile(Eisel eisel, string file, SKEncodedImageFormat format, int quality=100)
+    {
+        PixDataEisel.WithPixDataView(eisel, eisel_view =>
+        {
+            PixData proxy = default;
+            SKBitmap bmp;
+            if (PixDataSkia.TryGetImageInfo(eisel_view, out var info, null))
+            {
+                bmp = PixDataSkia.CreateBitmapView(eisel_view);
+            } else
+            {
+
+                proxy = Pixels.ConvertPixelsPix(ref eisel_view, "rgba:int8");
+                bmp = PixDataSkia.CreateBitmapView(proxy);
+            }
+
+            try
+            {
+                using Stream fileStream = File.OpenWrite(file);
+                bmp.Encode(fileStream, format, quality: quality);
+                
+            }
+            finally
+            {
+                bmp.Dispose();
+                if (proxy) proxy.Dispose();
+            } 
+        });
+    }
 
     /// <summary>
-    /// Loads an image from a file into a new <see cref="_Eisel"/> of type <typeparamref name="TEisel"/>.
+    /// Loads an image from a file into a new <see cref="Eisel"/> of type <typeparamref name="TEisel"/>.
     /// </summary>
-    /// <typeparam name="TEisel">The type of <see cref="_Eisel"/> to create.</typeparam>
+    /// <typeparam name="TEisel">The type of <see cref="Eisel"/> to create.</typeparam>
     /// <param name="file">Path to the image file.</param>
     /// <returns>A new <typeparamref name="TEisel"/> containing the image data.</returns>
-    public static TEisel LoadFromFile<TEisel>(string file) where TEisel : _Eisel
+    public static TEisel LoadFromFile<TEisel>(string file) where TEisel : Eisel
     {
         return (TEisel)LoadFromFile(file, typeof(TEisel));
     }

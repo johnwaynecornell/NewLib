@@ -15,6 +15,9 @@ public class Pixels_NewLib
         "rgbla_b","rgbla_d","rgbla_f","rgbla_s",
     };
     
+    /// <summary>
+    /// Maps NewLib pixel types to Eisels.
+    /// </summary>
     public static Dictionary<Type, Type> PixelTypeMap = new()
     {
         { typeof(rgba_b), typeof(BEisel) },
