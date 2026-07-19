@@ -144,7 +144,7 @@ All four assemblies target **net10.0** and compile on Linux and Windows.
 
 ### Prerequisites
 
-- `$NewAge` environment variable set to the workspace root (see [CLAUDE.md](../CLAUDE.md))
+- `$NewAge` environment variable set to the workspace root — see the [NewAge Developer Handbook](docs/NewAge_Handbook.md) for full workspace setup
 - `JWCEssentials` and `CrystalCatalystLibrary` configured and built first
 
 ### Configure
