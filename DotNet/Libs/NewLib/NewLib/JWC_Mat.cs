@@ -2,13 +2,40 @@
 // Copyright (c) 2024 John W. Cornell
 // See LICENSE file in the project root for full license information.
 
-
+// ─── Matrix field naming convention ─────────────────────────────────────────
+//
+//  Fields are named  _C_R  where C = column index, R = row index (0-based).
+//  This is column-major order, matching OpenGL convention.
+//
+//  For a 3×3 matrix (Mat2D_*) the layout is:
+//    col 0: _0_0 _0_1 _0_2
+//    col 1: _1_0 _1_1 _1_2
+//    col 2: _2_0 _2_1 _2_2
+//
+//  For a 4×4 matrix (Mat3D_*) the layout extends analogously to _3_*.
+//
+//  ToStringColumnMajor() (the default ToString) prints each column as a group:
+//    { {col0_row0, col0_row1, col0_row2}, {col1...}, {col2...} }
+//  ToStringRowMajor() prints each row as a group.
+//
+//  Mat2D_* operates on Vec2D_* (homogeneous 2-D vectors with w).
+//  Mat3D_* operates on Vec3D_* (homogeneous 3-D vectors with w).
 
 using System;
 using System.Runtime.InteropServices;
 
 namespace NewLib
 {
+	/// <summary>
+	/// 3×3 single-precision matrix for 2-D homogeneous transformations.
+	/// Fields are named <c>_C_R</c> (column, row) in column-major order to match OpenGL conventions.
+	/// Transforms <see cref="Vec2D_f"/> via <c>matrix * vector</c>.
+	/// </summary>
+	/// <remarks>
+	/// Factory methods: <see cref="Identity"/>, <see cref="translate"/>, <see cref="scale"/>, <see cref="rotate_xy"/>.
+	/// Use <see cref="Inverse"/> to invert and <see cref="transpose"/> to transpose.
+	/// <see cref="ToString"/> defaults to column-major grouping; use <see cref="ToStringRowMajor"/> for row-major.
+	/// </remarks>
 	[Serializable]
 	[StructLayout(LayoutKind.Sequential)]
 	public struct Mat2D_f
@@ -190,6 +217,11 @@ namespace NewLib
 		}
 	}
 
+	/// <summary>
+	/// 3×3 double-precision matrix for 2-D homogeneous transformations.
+	/// Fields are named <c>_C_R</c> (column, row) in column-major order.
+	/// Transforms <see cref="Vec2D_d"/> via <c>matrix * vector</c>.
+	/// </summary>
 	[Serializable]
 	[StructLayout(LayoutKind.Sequential)]
 	public struct Mat2D_d
@@ -371,6 +403,16 @@ namespace NewLib
 		}
 	}
 
+	/// <summary>
+	/// 4×4 single-precision matrix for 3-D homogeneous transformations.
+	/// Fields are named <c>_C_R</c> (column, row) in column-major order to match OpenGL conventions.
+	/// Transforms <see cref="Vec3D_f"/> via <c>matrix * vector</c>.
+	/// </summary>
+	/// <remarks>
+	/// Factory methods: <see cref="Identity"/>, <see cref="translate"/>, <see cref="scale"/>,
+	/// <see cref="rotate_xy"/>, <see cref="rotate_yz"/>, <see cref="rotate_zx"/>, <see cref="rotate_xyz"/>.
+	/// The combined rotation factory <c>rotate_xyz(xy, yz, zx)</c> applies XY → ZX → YZ order.
+	/// </remarks>
 	[Serializable]
 	[StructLayout(LayoutKind.Sequential)]
 	public struct Mat3D_f
@@ -824,6 +866,11 @@ namespace NewLib
 		}
 	}
 
+	/// <summary>
+	/// 4×4 double-precision matrix for 3-D homogeneous transformations.
+	/// Fields are named <c>_C_R</c> (column, row) in column-major order.
+	/// Transforms <see cref="Vec3D_d"/> via <c>matrix * vector</c>.
+	/// </summary>
 	[Serializable]
 	[StructLayout(LayoutKind.Sequential)]
 	public struct Mat3D_d

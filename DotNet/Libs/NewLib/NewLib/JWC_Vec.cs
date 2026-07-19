@@ -1,11 +1,39 @@
 // MIT License
 // Copyright (c) 2024 John W. Cornell
 // See LICENSE file in the project root for full license information.
+
+// ─── Vector and point type naming convention ────────────────────────────────
+//
+//  Pnt2D_i  — 2-D point, int components        (no homogeneous w)
+//  Pnt2D_l  — 2-D point, long components
+//  Pnt2D_f  — 2-D point, float components
+//  Pnt2D_d  — 2-D point, double components
+//  Pnt3D_*  — same for 3-D
+//
+//  Vec2D_f / Vec2D_d — 2-D homogeneous vector (x, y, w); w defaults to 1.
+//  Vec3D_f / Vec3D_d — 3-D homogeneous vector (x, y, z, w); w defaults to 1.
+//
+//  The Pnt/Vec split is a deliberate mathematical distinction:
+//    • A Point has a position but no inherent direction.  Adding w would allow
+//      it to be accidentally scaled or sheared by a matrix, which is wrong for
+//      a bare coordinate.  Pnt types intentionally omit w.
+//    • A Vector (homogeneous) represents a direction or displacement in
+//      projective space.  The w component is required for correct perspective
+//      divide and matrix multiplication.
+//
+//  Pnt types are suitable for pixel indices, screen coordinates, and world
+//  positions that are not fed directly to a shader uniform.
+//  Vec types are for values that will be multiplied by Mat2D / Mat3D matrices.
+//
+//  All structs are [Serializable] and have [StructLayout(LayoutKind.Sequential)]
+//  so they can be passed to P/Invoke and OpenGL buffer-upload calls.
+
 using System;
 using System.Runtime.InteropServices;
 
 namespace NewLib
 {
+	/// <summary>Internal float-precision trigonometry helpers used by matrix factories.</summary>
 	public class MathHelp
 	{
 		public static float Sinf(float th)
@@ -19,6 +47,10 @@ namespace NewLib
 		}
 	}
 
+	/// <summary>
+	/// 2-D point with <see langword="int"/> components.
+	/// Implicitly converts to all other 2-D point and vector types.
+	/// </summary>
 	[Serializable]
 	[StructLayout(LayoutKind.Sequential)]
 	public struct Pnt2D_i
@@ -62,7 +94,7 @@ namespace NewLib
 			return x * b.x + y * b.y;
 		}
 
-		Pnt2D_i interpolate(Pnt2D_i b, double q)
+		public Pnt2D_i interpolate(Pnt2D_i b, double q)
 		{
 			return new Pnt2D_i(
 				(int) (x + (b.x - x) * q)
@@ -111,6 +143,7 @@ namespace NewLib
 		}
 	}
 
+	/// <summary>3-D point with <see langword="int"/> components. Implicitly converts to all other 3-D point and vector types.</summary>
 	[Serializable]
 	[StructLayout(LayoutKind.Sequential)]
 	public struct Pnt3D_i
@@ -156,7 +189,7 @@ namespace NewLib
 			return x * b.x + y * b.y + z * b.z;
 		}
 
-		Pnt3D_i interpolate(Pnt3D_i b, double q)
+		public Pnt3D_i interpolate(Pnt3D_i b, double q)
 		{
 			return new Pnt3D_i(
 				(int) (x + (b.x - x) * q)
@@ -206,6 +239,7 @@ namespace NewLib
 		}
 	}
 
+	/// <summary>2-D point with <see langword="long"/> components. Implicitly converts to all other 2-D point and vector types.</summary>
 	[Serializable]
 	[StructLayout(LayoutKind.Sequential)]
 	public struct Pnt2D_l
@@ -249,7 +283,7 @@ namespace NewLib
 			return x * b.x + y * b.y;
 		}
 
-		Pnt2D_l interpolate(Pnt2D_l b, double q)
+		public Pnt2D_l interpolate(Pnt2D_l b, double q)
 		{
 			return new Pnt2D_l(
 				(long) (x + (b.x - x) * q)
@@ -298,6 +332,7 @@ namespace NewLib
 		}
 	}
 
+	/// <summary>3-D point with <see langword="long"/> components. Implicitly converts to all other 3-D point and vector types.</summary>
 	[Serializable]
 	[StructLayout(LayoutKind.Sequential)]
 	public struct Pnt3D_l
@@ -343,7 +378,7 @@ namespace NewLib
 			return x * b.x + y * b.y + z * b.z;
 		}
 
-		Pnt3D_l interpolate(Pnt3D_l b, double q)
+		public Pnt3D_l interpolate(Pnt3D_l b, double q)
 		{
 			return new Pnt3D_l(
 				(long) (x + (b.x - x) * q)
@@ -393,6 +428,11 @@ namespace NewLib
 		}
 	}
 
+	/// <summary>
+	/// 2-D point with <see langword="float"/> components.
+	/// Supports Bézier evaluation (<see cref="bezier(Pnt2D_f[],float)"/>) and
+	/// in-plane rotation (<see cref="rotate_xy"/>, <see cref="rotate_yx"/>).
+	/// </summary>
 	[Serializable]
 	[StructLayout(LayoutKind.Sequential)]
 	public struct Pnt2D_f
@@ -436,7 +476,7 @@ namespace NewLib
 			return x * b.x + y * b.y;
 		}
 
-		Pnt2D_f interpolate(Pnt2D_f b, double q)
+		public Pnt2D_f interpolate(Pnt2D_f b, double q)
 		{
 			return new Pnt2D_f(
 				(float) (x + (b.x - x) * q)
@@ -582,6 +622,12 @@ namespace NewLib
 		}
 	}
 
+	/// <summary>
+	/// 3-D point with <see langword="float"/> components.
+	/// Supports cross-product (<see cref="cross"/>), surface normal computation
+	/// (<see cref="normal"/>), and per-plane rotation (<see cref="rotate_xy"/>,
+	/// <see cref="rotate_yz"/>, <see cref="rotate_zx"/>).
+	/// </summary>
 	[Serializable]
 	[StructLayout(LayoutKind.Sequential)]
 	public struct Pnt3D_f
@@ -627,7 +673,7 @@ namespace NewLib
 			return x * b.x + y * b.y + z * b.z;
 		}
 
-		Pnt3D_f interpolate(Pnt3D_f b, double q)
+		public Pnt3D_f interpolate(Pnt3D_f b, double q)
 		{
 			return new Pnt3D_f(
 				(float) (x + (b.x - x) * q)
@@ -799,6 +845,10 @@ namespace NewLib
 		}
 	}
 
+	/// <summary>
+	/// 2-D point with <see langword="double"/> components.
+	/// Supports Bézier evaluation and in-plane rotation. The highest-precision 2-D point type.
+	/// </summary>
 	[Serializable]
 	[StructLayout(LayoutKind.Sequential)]
 	public struct Pnt2D_d
@@ -842,7 +892,7 @@ namespace NewLib
 			return x * b.x + y * b.y;
 		}
 
-		Pnt2D_d interpolate(Pnt2D_d b, double q)
+		public Pnt2D_d interpolate(Pnt2D_d b, double q)
 		{
 			return new Pnt2D_d(
 				(double) (x + (b.x - x) * q)
@@ -988,6 +1038,10 @@ namespace NewLib
 		}
 	}
 
+	/// <summary>
+	/// 3-D point with <see langword="double"/> components. The highest-precision 3-D point type.
+	/// Suitable for world-space geometry where single precision accumulates error.
+	/// </summary>
 	[Serializable]
 	[StructLayout(LayoutKind.Sequential)]
 	public struct Pnt3D_d
@@ -1033,7 +1087,7 @@ namespace NewLib
 			return x * b.x + y * b.y + z * b.z;
 		}
 
-		Pnt3D_d interpolate(Pnt3D_d b, double q)
+		public Pnt3D_d interpolate(Pnt3D_d b, double q)
 		{
 			return new Pnt3D_d(
 				(double) (x + (b.x - x) * q)
@@ -1205,12 +1259,22 @@ namespace NewLib
 		}
 	}
 
+	/// <summary>
+	/// 2-D homogeneous vector with <see langword="float"/> components.
+	/// Carries a <c>w</c> coordinate (defaults to 1) for use with <see cref="Mat2D_f"/> transformations.
+	/// Use this type (rather than <see cref="Pnt2D_f"/>) when the value will be multiplied by a matrix.
+	/// </summary>
+	/// <remarks>
+	/// Arithmetic operators preserve <c>w</c> from the left-hand operand.
+	/// Division by a scalar preserves <c>w</c> unchanged.
+	/// </remarks>
 	[Serializable]
 	[StructLayout(LayoutKind.Sequential)]
 	public struct Vec2D_f
 	{
 		public float x;
 		public float y;
+		/// <summary>Homogeneous coordinate. Defaults to 1. The matrix operators use this as the W component.</summary>
 		public float w;
 
 		public Vec2D_f(float x, float y)
@@ -1257,7 +1321,7 @@ namespace NewLib
 			return x * b.x + y * b.y;
 		}
 
-		Vec2D_f interpolate(Vec2D_f b, double q)
+		public Vec2D_f interpolate(Vec2D_f b, double q)
 		{
 			return new Vec2D_f(
 				(float) (x + (b.x - x) * q)
@@ -1406,6 +1470,15 @@ namespace NewLib
 		}
 	}
 
+	/// <summary>
+	/// 3-D homogeneous vector with <see langword="float"/> components.
+	/// Carries a <c>w</c> coordinate (defaults to 1) for use with <see cref="Mat3D_f"/> transformations.
+	/// Use this type (rather than <see cref="Pnt3D_f"/>) when the value will be multiplied by a matrix.
+	/// </summary>
+	/// <remarks>
+	/// Arithmetic operators preserve <c>w</c> from the left-hand operand.
+	/// <see cref="cross"/> preserves <c>w</c> from the left-hand operand.
+	/// </remarks>
 	[Serializable]
 	[StructLayout(LayoutKind.Sequential)]
 	public struct Vec3D_f
@@ -1413,6 +1486,7 @@ namespace NewLib
 		public float x;
 		public float y;
 		public float z;
+		/// <summary>Homogeneous coordinate. Defaults to 1. The matrix operators use this as the W component.</summary>
 		public float w;
 
 		public Vec3D_f(float x, float y, float z)
@@ -1461,7 +1535,7 @@ namespace NewLib
 			return x * b.x + y * b.y + z * b.z;
 		}
 
-		Vec3D_f interpolate(Vec3D_f b, double q)
+		public Vec3D_f interpolate(Vec3D_f b, double q)
 		{
 			return new Vec3D_f(
 				(float) (x + (b.x - x) * q)
@@ -1636,12 +1710,17 @@ namespace NewLib
 		}
 	}
 
+	/// <summary>
+	/// 2-D homogeneous vector with <see langword="double"/> components.
+	/// Carries a <c>w</c> coordinate (defaults to 1) for use with <see cref="Mat2D_d"/> transformations.
+	/// </summary>
 	[Serializable]
 	[StructLayout(LayoutKind.Sequential)]
 	public struct Vec2D_d
 	{
 		public double x;
 		public double y;
+		/// <summary>Homogeneous coordinate. Defaults to 1.</summary>
 		public double w;
 
 		public Vec2D_d(double x, double y)
@@ -1688,7 +1767,7 @@ namespace NewLib
 			return x * b.x + y * b.y;
 		}
 
-		Vec2D_d interpolate(Vec2D_d b, double q)
+		public Vec2D_d interpolate(Vec2D_d b, double q)
 		{
 			return new Vec2D_d(
 				(double) (x + (b.x - x) * q)
@@ -1837,6 +1916,11 @@ namespace NewLib
 		}
 	}
 
+	/// <summary>
+	/// 3-D homogeneous vector with <see langword="double"/> components.
+	/// Carries a <c>w</c> coordinate (defaults to 1) for use with <see cref="Mat3D_d"/> transformations.
+	/// The highest-precision vector type in NewLib.
+	/// </summary>
 	[Serializable]
 	[StructLayout(LayoutKind.Sequential)]
 	public struct Vec3D_d
@@ -1844,6 +1928,7 @@ namespace NewLib
 		public double x;
 		public double y;
 		public double z;
+		/// <summary>Homogeneous coordinate. Defaults to 1.</summary>
 		public double w;
 
 		public Vec3D_d(double x, double y, double z)
@@ -1892,7 +1977,7 @@ namespace NewLib
 			return x * b.x + y * b.y + z * b.z;
 		}
 
-		Vec3D_d interpolate(Vec3D_d b, double q)
+		public Vec3D_d interpolate(Vec3D_d b, double q)
 		{
 			return new Vec3D_d(
 				(double) (x + (b.x - x) * q)
