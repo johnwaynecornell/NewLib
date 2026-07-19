@@ -297,7 +297,7 @@ See `NewLib/README.md` for the full API reference.
 
 ## See also
 
-- [NewAgeEnvironment.md](NewAgeEnvironment.md) — environment contract, SDK requirements, fresh-system verification
+- [NewAgeEnvironment.md](docs/NewAgeEnvironment.md) — environment contract, SDK requirements, fresh-system verification
 - `JWCEssentials/docs/` — C++ API documentation, Mercury arbitrary-precision library
 - `NewLib/README.md` — full NewLib assembly and API reference
 - `NewLib/CLAUDE.md` — NewLib-specific guidance for Claude Code

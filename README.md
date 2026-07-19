@@ -233,7 +233,7 @@ The `C/Libs/JWC_GLStub` directory is a **dead end** — no source files remain. 
 
 ## Design notes and known caveats
 
-- **`Pnt` vs `Vec` distinction is intentional.** `Pnt*` types hold bare coordinates with no `w`; `Vec*` types hold homogeneous coordinates (`w=1` by default). A Point has a position but no inherent direction — adding `w` would allow accidental scaling or shearing by a matrix. `Vec*` types carry `w` explicitly and are the correct input to `Mat2D`/`Mat3D` multiplication. This is documented in `JWC_Vec.cs`.
+- **`Pnt` vs `Vec` distinction is intentional.** `Pnt` is a lightweight Cartesian coordinate value. `Vec` is the matrix-compatible homogeneous representation used by NewLib’s transformation pipeline. `Vec*` types carry `w` explicitly and are the correct input to `Mat2D`/`Mat3D` multiplication. This is documented in `JWC_Vec.cs`.
 - **`Mat2D`/`Mat3D` use column-major field naming `_C_R`.** Documented in `JWC_Mat.cs`.
 - **`Tape<TContext>` cursor behavior during `Remove()`.** When a step removes itself, the old node object survives the call; `Advance()` then follows the node's `next` link to the correct successor. The step object may cache a reference to its own list node via `CurrentThis` to enable this.
 - **`SoftCall` uses `System.Reflection.Emit`.** Will not work in NativeAOT-published builds. Not a current concern but noted for future packaging decisions.
