@@ -2,8 +2,14 @@ using System;
 
 namespace NewLib;
 
+/// <summary>
+/// Utility class for mapping and converting between NewLib pixel types, Eisel types, and PixData format strings.
+/// </summary>
 public class Pixels_NewLib
 {
+    /// <summary>
+    /// List of standard pixel type names supported by NewLib.
+    /// </summary>
     public static string[] pixNames = new[]{
         "abgr_b", "abgr_d", "abgr_f", "abgr_s",
         "argb_b", "argb_d", "argb_f", "argb_s",
@@ -16,7 +22,7 @@ public class Pixels_NewLib
     };
     
     /// <summary>
-    /// Maps NewLib pixel types to Eisels.
+    /// Maps NewLib pixel types to their corresponding default Eisel implementation types.
     /// </summary>
     public static Dictionary<Type, Type> PixelTypeMap = new()
     {
@@ -26,12 +32,22 @@ public class Pixels_NewLib
         { typeof(rgba_d), typeof(DEisel) },
     };
     
+    /// <summary>
+    /// Gets the .NET Type for a pixel type name.
+    /// </summary>
+    /// <param name="name">The name of the pixel type (e.g., "rgba_b").</param>
+    /// <returns>The <see cref="Type"/> of the pixel struct.</returns>
     public static Type pixType(string name)
         => typeof(Pixels_NewLib).Assembly.GetType("NewLib." + name);
 
-    // Returns the PixData format string for a NewLib pixel type name.
-    // e.g. "rgba_b" → "rgba:int8",  "rgba_s" → "rgba:int16",
-    //      "bgra_f" → "bgra:float32", "rgba_d" → "rgba:float64"
+    /// <summary>
+    /// Returns the PixData format string for a NewLib pixel type name.
+    /// </summary>
+    /// <example>
+    /// "rgba_b" → "rgba:int8", "rgba_s" → "rgba:int16", "bgra_f" → "bgra:float32", "rgba_d" → "rgba:float64"
+    /// </example>
+    /// <param name="pixTypeName">The NewLib pixel type name.</param>
+    /// <returns>A PixData format string.</returns>
     public static string pixFormatOf(string pixTypeName)
     {
         int under = pixTypeName.LastIndexOf('_');
@@ -47,11 +63,21 @@ public class Pixels_NewLib
         return type.Length == 0 ? "" : $"{channels}:{type}";
     }
     
+    /// <summary>
+    /// Returns the PixData format string for a .NET Type.
+    /// </summary>
+    /// <param name="t">The type (typically a pixel struct).</param>
+    /// <returns>A PixData format string.</returns>
     public static string pixFormatOf(Type t) => pixFormatOf(t.Name);
 
-    // Returns the NewLib pixel type name for a PixData format string.
-    // e.g. "rgba:int8" → "rgba_b",  "rgba:int16" → "rgba_s",
-    //      "bgra:float32" → "bgra_f", "rgba:float64" → "rgba_d"
+    /// <summary>
+    /// Returns the NewLib pixel type name for a PixData format string.
+    /// </summary>
+    /// <example>
+    /// "rgba:int8" → "rgba_b", "rgba:int16" → "rgba_s", "bgra:float32" → "bgra_f", "rgba:float64" → "rgba_d"
+    /// </example>
+    /// <param name="pixFormat">The PixData format string.</param>
+    /// <returns>A NewLib pixel type name.</returns>
     public static string pixTypeNameFor(string pixFormat)
     {
         int colon = pixFormat.IndexOf(':');
