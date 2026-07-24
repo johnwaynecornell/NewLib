@@ -33,6 +33,7 @@ namespace NewLib_Skia;
                 pix.pix_format = eisel.PixelFormat;
                 pix.pix_data_free = null;
                 pix.pix_data = lease.Data;
+                pix.pix_data_length = pix.width * pix.height * Marshal.SizeOf(eisel.PixelType);
                 
                 action(pix);
             }

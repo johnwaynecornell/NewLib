@@ -32,7 +32,7 @@ namespace GLInterop
             //gc = GCHandle.Alloc (O, GCHandleType.Pinned);
             //IntPtr p = gc.Value.AddrOfPinnedObject ();
 
-            GL.BufferIndexData(Handle, data, data.Length*4);
+            GL.BufferIndexData(Handle, data, data.Length);
         }
         
         public void Bind()

@@ -125,11 +125,15 @@ namespace NewLib
         public static Eisel CreateEisel(int width, int height, Type eiselOrPixelType)
         {
             if (Pixels_NewLib.PixelTypeMap.TryGetValue(eiselOrPixelType, out var pixelType)) eiselOrPixelType = pixelType;
-            
+
             if (!typeof(Eisel).IsAssignableFrom(eiselOrPixelType))
+            {
+                if (Pixels_NewLib.pixNames.Contains(eiselOrPixelType.Name)) return new Eisel(width, height, eiselOrPixelType);    
+                
                 throw new ArgumentException(
-                    $"Type {eiselOrPixelType.Name} does not inherit from _Eisel",
+                    $"Type {eiselOrPixelType.Name} does not inherit from _Eisel and is not a PixType",
                     nameof(eiselOrPixelType));
+            }
 
             var constructor = eiselOrPixelType.GetConstructor(
                 BindingFlags.Public | BindingFlags.Instance,
@@ -138,8 +142,6 @@ namespace NewLib
                 null);
             
             if (constructor != null) return (Eisel)constructor.Invoke(new object[] { width, height });
-            
-            if (Pixels_NewLib.pixNames.Contains(eiselOrPixelType.Name)) return new Eisel(width, height, eiselOrPixelType);
             
             throw new ArgumentException(
                 $"Type {eiselOrPixelType.Name} is not a valid pixel type",
