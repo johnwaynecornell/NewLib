@@ -218,7 +218,7 @@ namespace NewLib_Skia;
             PixData r = new PixData();
             WithPixDataView(array, pixData =>
             {
-                r = Pixels.CopyOrConvertPix(ref pixData);
+                r = Pixels.CopyOrConvertPix(ref pixData, pixData.pix_format);
             });
             
             return r;
