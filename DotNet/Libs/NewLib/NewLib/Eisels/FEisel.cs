@@ -134,10 +134,10 @@ namespace NewLib
 								rgba_f B = src.m[y2, x2];
 
 								float a = A.a;
-								A.r = (byte)(A.r + ((B.r - A.r) * B.a));
-								A.g = (byte)(A.g + ((B.g - A.g) * B.a));
-								A.b = (byte)(A.b + ((B.b - A.b) * B.a));
-								//A.a = (byte)(A.a + ((B.a - A.a) * B.a / 255));
+								A.r = (A.r + ((B.r - A.r) * B.a));
+								A.g = (A.g + ((B.g - A.g) * B.a));
+								A.b = (A.b + ((B.b - A.b) * B.a));
+								//A.a = (A.a + ((B.a - A.a) * B.a / 255));
 
 								A.a = a;
 								m[y1, x1] = A;
