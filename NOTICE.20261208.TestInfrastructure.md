@@ -110,3 +110,5 @@ printf '%s\n' 'Coordinated build complete.'
 ```
 
 Once the relevant features land and configuration installs the updated scripts, use `newage_panic.sh` for subsequent updates. For example, run `newage_panic.sh Release --fresh` to build the Release lane or `newage_panic.sh --dry-run` to inspect local checkout state. The testing rollout adds `./test-native` and `./test-managed` to JWCEssentials and CrystalCatalystLibrary, with `--list` and `--list --json` for discovery. See the [NewAge testing documentation](https://github.com/johnwaynecornell/JWCEssentials/blob/main/docs/NewAge-Testing.md) when the testing rollout lands.
+
+NewLib provides `./test-managed` for the Lightning xUnit suite. Use `./test-managed --list --json` for discovery or `./test-managed Debug --select managed:Lightning.Tests` to run the suite. NewLib has no native CMake test roots. Its graphical demos and diagnostics remain available through their existing projects.

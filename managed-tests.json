@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "tests": [
+    {
+      "id": "Lightning.Tests",
+      "project": "DotNet/Libs/Lightning.V1/Lightning.Tests/Lightning.Tests.csproj"
+    }
+  ],
+  "exclusions": {
+    "DotNet/Libs/GLInterop/testGLInterop/testGLInterop.csproj": "Interactive OpenGL demonstration.",
+    "DotNet/Libs/Lightning.V1/TestBubbleSortThreaded/TestBubbleSortThreaded.csproj": "Threaded sorting benchmark.",
+    "DotNet/Libs/Lightning.V1/TestRandom_MT19937/TestRandom_MT19937.csproj": "Diagnostic program that prints sample seeds.",
+    "DotNet/Libs/Lightning.V1/TestThreading/TestThreading.csproj": "Diagnostic program that writes test.tmp to its working directory.",
+    "DotNet/Libs/NewLib/TestNewLib/TestNewLib.csproj": "Interactive NewLib window demonstration.",
+    "DotNet/Libs/NewLib/TestNewLib_s/TestNewLib_s.csproj": "Interactive NewLib window demonstration."
+  }
+}
