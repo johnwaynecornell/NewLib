@@ -162,16 +162,11 @@ All four assemblies target **net10.0** and compile on Linux and Windows.
 newage_build_managed.sh NewLib Debug
 ```
 
-**Per-solution (from each project directory):**
+**Per-solution (from the repository root):**
 ```bash
-cd DotNet/Libs/Lightning.V1
-dotnet build
-
-cd DotNet/Libs/NewLib
-dotnet build
-
-cd DotNet/Libs/GLInterop
-dotnet build
+(cd DotNet/Libs/Lightning.V1 && dotnet build)
+(cd DotNet/Libs/NewLib && dotnet build)
+(cd DotNet/Libs/GLInterop && dotnet build)
 ```
 
 **Build order matters:** Lightning.V1 must be staged before NewLib, and NewLib before GLInterop. The `newage_dep_sort.sh` tool in `JWCEssentials` handles this automatically when using workspace-level scripts.
@@ -194,14 +189,17 @@ cp -r DotNet/Libs/GLInterop/GLInteropTemplate MyNewProject
 
 ## Tests
 
-Lightning.V1 has an xUnit test suite:
+From the NewLib root in a configured NewAge shell, use these commands for the Lightning.V1 xUnit suite. The test runner requires Python 3.9 or later.
 
 ```bash
-cd DotNet/Libs/Lightning.V1/Lightning.Tests
-dotnet test
+newage_build_managed.sh NewLib Debug
+./test-managed Debug
+./test-managed --list --json
 ```
 
-NewLib and GLInterop do not yet have automated test projects. `TestNewLib`, `TestNewLib_s`, and `testGLInterop` are manual/visual test applications.
+Managed tests use the binaries for the selected configuration. Add `--build` to build before running. `TestNewLib`, `TestNewLib_s`, and `testGLInterop` are manual visual demos.
+
+For workspace-wide dispatch, JSON reports, and test registration, see the [NewAge testing guide](https://github.com/johnwaynecornell/JWCEssentials/blob/main/docs/NewAge-Testing.md). Existing workspaces can follow the [upgrade notice](NOTICE.20261209.TestInfrastructure.md) to refresh installed tools.
 
 ---
 
