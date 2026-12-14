@@ -18,6 +18,54 @@ These deps are declared in `Dev/NewAgeDeps.lst` and resolved through the workspa
 
 ---
 
+## Configure a .NET 10 consumer
+
+Build JWCEssentials, CrystalCatalystLibrary and NewLib in that order.
+Choose the smallest offering that covers your application. Each one
+includes the preceding offering through its manifest.
+
+| Offering | Consumer capabilities |
+| --- | --- |
+| [Lightning.V1](DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.cs_proj.json) | Collections, computation, threading and Tape, with no graphics dependencies |
+| [NewLib](DotNet/Libs/NewLib/NewLib/NewLib.cs_proj.json) | Color, geometry, numerical utilities and image buffers |
+| [NewLib_Crystal](DotNet/Libs/NewLib/NewLib_Crystal/NewLib_Crystal.cs_proj.json) | Skia adapters and the CrystalSkia offering |
+| [GLInterop](DotNet/Libs/GLInterop/GLInterop/GLInterop.cs_proj.json) | The OpenGL layer and the CrystalOpenGL offering |
+
+```bash
+newage_csproj list --source --repo NewLib
+newage_csproj show NewLib_Crystal --recursive
+newage_csproj apply MyApp.csproj NewLib_Crystal --dry-run
+newage_csproj apply MyApp.csproj NewLib_Crystal
+```
+
+Source discovery works before building. Applying NewLib_Crystal makes
+both `NewLib.Numeric.Clamp(1.5)` and `new Lightning.V1.Tape("Demo")`
+available directly. To use Crystal's OpenGL helpers without GLInterop,
+run `newage_csproj apply MyApp.csproj NewLib_Crystal CrystalOpenGL`.
+
+### Apply explicit files
+
+From the NewLib repository root, choose **one** of these examples.
+Lightning.V1 has no includes. The NewLib file now includes Lightning.V1
+by name, so supply its directory as the catalog.
+
+```bash
+csproj_apply_manifest MyApp.csproj DotNet/Libs/Lightning.V1/Lightning.V1/Lightning.V1.cs_proj.json
+
+csproj_apply_manifest MyApp.csproj DotNet/Libs/NewLib/NewLib/NewLib.cs_proj.json \
+  --catalog DotNet/Libs/Lightning.V1/Lightning.V1
+```
+
+For the two graphics offerings, use the complete staged framework directory
+printed by `newage_csproj path` as the catalog. The generated Lightning.V1
+reference retains its conventional HintPath under `$(MyReferencePath)`.
+Build with NewAge set or supply MyReferencePath to MSBuild.
+
+Run `bash Tools/test_manifest_consumers.sh` in a configured workspace to
+build four fresh console projects and compare source and staged application.
+The OpenGL check runs without creating a window or a GL context. See
+`JWCEssentials/docs/CSProj-Manifests.md` for the shared conventions.
+
 ## Assemblies
 
 NewLib ships four assemblies. They form a dependency chain:
@@ -35,7 +83,7 @@ Lightning.V1           (no dependencies)
 ### `Lightning.V1`
 
 **Location:** `DotNet/Libs/Lightning.V1/`  
-**Namespace:** `Lightning.V1`  
+**Namespaces:** `Lightning` (including Modulo) and `Lightning.V1` (including Tape)
 **No upstream dependencies.** A standalone low-level utility library.
 
 Key areas:
@@ -61,7 +109,6 @@ The **Tape** system is the most distinctive Lightning design. A `Tape<TContext>`
 
 **Location:** `DotNet/Libs/NewLib/NewLib/`  
 **Namespace:** `NewLib`  
-**Documentation generation:** enabled (`GenerateDocumentationFile=true`)
 
 Key areas:
 
@@ -91,23 +138,21 @@ An `Eisel` is a typed, 2-D image buffer backed by a managed `Array`. It provides
 ### `NewLib_Crystal`
 
 **Location:** `DotNet/Libs/NewLib/NewLib_Crystal/`  
-**Namespace:** `NewLib` (shared with `NewLib`)  
-**Documentation generation:** enabled (`GenerateDocumentationFile=true`)
+**Namespace:** `NewLib_Skia`
 
-A thin bridge assembly. Its sole file, `PixDataEisel.cs`, connects the Eisel image buffer to SkiaSharp:
+The `NewLib_SK` class converts colors. `PixDataEisel` connects the Eisel image buffer to SkiaSharp.
 
 - Create a live `SKBitmap` view over an Eisel's pinned memory.
 - Obtain an `SKCanvas` for drawing into the buffer.
 - Load/save images (PNG, JPEG) through Skia.
 - Convert `Array` pixel data back to Eisel types.
 
-This is the only file in the repo that depends on SkiaSharp. Projects that do not need Skia can use `NewLib` alone.
+Projects that do not need Skia can use `NewLib` alone.
 
 ### `GLInterop`
 
 **Location:** `DotNet/Libs/GLInterop/`  
 **Namespace:** `GLInterop`  
-**Documentation generation:** not yet enabled (see [Open questions](#open-questions))
 
 A modern OpenGL 3.3+ wrapper layered on top of [Silk.NET.OpenGL](https://github.com/dotnet/Silk.NET).
 
@@ -169,7 +214,7 @@ newage_build_managed.sh NewLib Debug
 (cd DotNet/Libs/GLInterop && dotnet build)
 ```
 
-**Build order matters:** Lightning.V1 must be staged before NewLib, and NewLib before GLInterop. The `newage_dep_sort.sh` tool in `JWCEssentials` handles this automatically when using workspace-level scripts.
+**Build order matters:** Lightning.V1 must be staged before NewLib, and NewLib before GLInterop. The NewLib managed build hook orders these solutions. The workspace dependency sorter orders repositories.
 
 ### Running the demos
 
@@ -235,7 +280,7 @@ The `C/Libs/JWC_GLStub` directory is a **dead end** — no source files remain. 
 - **`Mat2D`/`Mat3D` use column-major field naming `_C_R`.** Documented in `JWC_Mat.cs`.
 - **`Tape<TContext>` cursor behavior during `Remove()`.** When a step removes itself, the old node object survives the call; `Advance()` then follows the node's `next` link to the correct successor. The step object may cache a reference to its own list node via `CurrentThis` to enable this.
 - **`SoftCall` uses `System.Reflection.Emit`.** Will not work in NativeAOT-published builds. Not a current concern but noted for future packaging decisions.
-- **`GenerateDocumentationFile` for `Lightning.V1` and `GLInterop`.** Intentionally not enabled yet — those assemblies have extensive undocumented public surfaces and the CS1591 warning flood would be premature. The XML `<summary>` comments already in the source are compiled into assembly metadata and visible in IDEs regardless of this setting. Enable the flag per-assembly once coverage reaches a comfortable threshold.
+- **XML documentation for staged consumers.** Source comments are available when browsing the checkout. For IntelliSense on staged DLLs, enable XML documentation generation and distribute the matching XML files alongside the assemblies.
 
 ---
 

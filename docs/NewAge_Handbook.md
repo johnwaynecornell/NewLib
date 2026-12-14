@@ -279,7 +279,11 @@ Lightning.V1          (standalone — no workspace deps)
 | `NewLib_Crystal` | Bridges NewLib Eisel buffers to SkiaSharp for GPU-accelerated 2-D drawing |
 | `GLInterop` | OpenGL 3.3 wrapper: textures, shaders, VAO/VBO/IBO, indexed models, HUD quads |
 
-See `NewLib/README.md` for the full API reference.
+Discover these offerings with `newage_csproj list --source --repo NewLib`.
+Preview a core project with `newage_csproj apply MyApp.csproj NewLib --dry-run`.
+This includes Lightning.V1 automatically. For just the low-level utilities
+use `newage_csproj apply MyApp.csproj Lightning.V1`. See the
+[consumer guide](../README.md#configure-a-net-10-consumer) for explicit files and graphics offerings.
 
 ### Key concepts
 

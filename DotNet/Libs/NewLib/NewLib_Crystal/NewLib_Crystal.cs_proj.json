@@ -1,0 +1,11 @@
+{
+  "name": "NewLib_Crystal",
+  "description": "NewLib pixel and Skia adapters.",
+  "include": [
+    "NewLib",
+    "CrystalSkia"
+  ],
+  "myReferences": [
+    "NewLib_Crystal"
+  ]
+}

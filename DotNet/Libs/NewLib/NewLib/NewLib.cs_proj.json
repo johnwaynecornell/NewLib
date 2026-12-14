@@ -1,0 +1,10 @@
+{
+  "name": "NewLib",
+  "description": "Color, geometry, numerical utilities and image buffers.",
+  "include": [
+    "Lightning.V1"
+  ],
+  "myReferences": [
+    "NewLib"
+  ]
+}

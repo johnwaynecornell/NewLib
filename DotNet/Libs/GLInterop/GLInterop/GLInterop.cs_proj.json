@@ -1,0 +1,11 @@
+{
+  "name": "GLInterop",
+  "description": "NewLib OpenGL interoperability.",
+  "include": [
+    "NewLib_Crystal",
+    "CrystalOpenGL"
+  ],
+  "myReferences": [
+    "GLInterop"
+  ]
+}
