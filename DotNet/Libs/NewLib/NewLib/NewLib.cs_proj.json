@@ -1,10 +1,10 @@
 {
   "name": "NewLib",
-  "description": "Color, geometry and numerical utilities.",
+  "description": "Color, geometry, numerical utilities and image buffers.",
+  "include": [
+    "Lightning.V1"
+  ],
   "myReferences": [
     "NewLib"
-  ],
-  "references": [
-    "<Reference Include=\"Lightning.V1\"><HintPath>$(MyReferencePath)\\Lightning.V1.dll</HintPath></Reference>"
   ]
 }

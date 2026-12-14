@@ -1,0 +1,7 @@
+{
+  "name": "Lightning.V1",
+  "description": "Collections, computation, threading and Tape sequencing.",
+  "references": [
+    "<Reference Include=\"Lightning.V1\"><HintPath>$(MyReferencePath)\\Lightning.V1.dll</HintPath></Reference>"
+  ]
+}
