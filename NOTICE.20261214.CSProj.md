@@ -1,7 +1,9 @@
-# Coordinated review • CSProj manifests
+# NewLib .NET reference offerings
 
-Use branch `feature/csproj-manifests` in all three repositories.
-Build JWCEssentials first, then CrystalCatalystLibrary, then NewLib.
-Older staging scripts ignore offerings. Rebuild providers with the updated
-scripts before staged discovery. Existing project dependencies are unchanged.
-Keep these branches together during testing and remove this notice at release.
+Refresh NewAge scripts and rebuild JWCEssentials, CrystalCatalystLibrary
+and NewLib in that order. Run `newage_csproj show GLInterop --recursive`
+to inspect the complete dependency chain before editing your project.
+
+NewLib includes Lightning.V1 by name and preserves its conventional
+HintPath. For explicit file application, supply the Lightning.V1 manifest
+directory with `--catalog`. See [the standalone examples](README.md#apply-explicit-files).
