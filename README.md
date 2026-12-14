@@ -18,6 +18,25 @@ These deps are declared in `Dev/NewAgeDeps.lst` and resolved through the workspa
 
 ---
 
+## Configure a .NET 10 consumer
+
+Build JWCEssentials, CrystalCatalystLibrary and NewLib in order. Choose
+`NewLib` for the core library and Lightning.V1, `NewLib_Crystal` for Skia
+adapters or `GLInterop` for the combined OpenGL surface.
+
+```bash
+newage_csproj list --source --repo NewLib
+newage_csproj show NewLib_Crystal --recursive
+newage_csproj apply NewLib_Crystal MyApp.csproj --dry-run
+newage_csproj apply NewLib_Crystal MyApp.csproj
+```
+
+Source discovery also works before building. For a standalone file try
+`csproj_apply_manifest MyApp.csproj DotNet/Libs/NewLib/NewLib/NewLib.cs_proj.json`
+from this repository. The core offering uses a conventional Lightning.V1
+HintPath. Its staged assemblies still need the NewAge environment at build
+time. See `JWCEssentials/docs/CSProj-Manifests.md` in the workspace.
+
 ## Assemblies
 
 NewLib ships four assemblies. They form a dependency chain:
