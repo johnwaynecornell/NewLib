@@ -27,9 +27,13 @@ adapters or `GLInterop` for the combined OpenGL surface.
 ```bash
 newage_csproj list --source --repo NewLib
 newage_csproj show NewLib_Crystal --recursive
-newage_csproj apply NewLib_Crystal MyApp.csproj --dry-run
-newage_csproj apply NewLib_Crystal MyApp.csproj
+newage_csproj apply MyApp.csproj NewLib_Crystal --dry-run
+newage_csproj apply MyApp.csproj NewLib_Crystal
 ```
+
+The NewLib_Crystal offering already exposes NewLib directly to C# code.
+To add OpenGL in the same transaction, use
+`newage_csproj apply MyApp.csproj NewLib_Crystal CrystalOpenGL`.
 
 Source discovery also works before building. For a standalone file try
 `csproj_apply_manifest MyApp.csproj DotNet/Libs/NewLib/NewLib/NewLib.cs_proj.json`
