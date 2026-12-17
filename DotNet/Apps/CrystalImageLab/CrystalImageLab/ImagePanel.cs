@@ -3,7 +3,7 @@ using System.Text;
 using CrystalCatalystLibrary.net;
 using CrystalLayout;
 using CrystalSkia.net;
-using NewLib;
+using CrystalImageLab.Tabs;
 using SkiaSharp;
 
 namespace CrystalImageLab;
@@ -14,10 +14,13 @@ internal sealed class ImagePanel : ICrystalPanel
     private readonly CrystalTextEditor input, output;
     private readonly CrystalText openLabel, saveLabel;
     private readonly CrystalButton open, save;
-    private readonly LayoutParticipant header, inputLayout, outputLayout, viewport, footer;
-    private RectangleF headerArea, viewArea, footerArea;
-    private FEisel? image;
-    private string? source;
+    private readonly LayoutParticipant header, inputLayout, outputLayout, footer;
+    private RectangleF headerArea, footerArea;
+    private readonly CrystalTabSource documents = new();
+    private readonly CrystalTabs tabs;
+    private ImageDocument? previousDocument;
+    internal ImageDocument? SelectedDocument => (tabs.SelectedItem as DocumentTab)?.Document;
+    internal IReadOnlyList<ImageDocument> Documents => documents.Items.Cast<DocumentTab>().Select(t => t.Document).ToArray();
     private string status = "Enter or paste an image path, then choose Open.";
     private bool failure, disposed;
 
@@ -33,7 +36,13 @@ internal sealed class ImagePanel : ICrystalPanel
         header = Fill("Title", r => headerArea = r);
         inputLayout = Fill("Input path", r => input.Bounds = r);
         outputLayout = Fill("Output path", r => output.Bounds = r);
-        viewport = Fill("Image viewport", r => viewArea = r);
+        tabs = new(documents)
+        {
+            HeaderStyle = Ion.Tabs, ScrollBarStyle = Ion.TabScroll, DrawHeaderOverlay = Ion.DrawTabOverlay,
+            ContentBackground = Ion.Viewport
+        };
+        tabs.SelectionChanged += SelectedChanged;
+        tabs.PresentationFailed += (_, error) => Report("Tab presentation failed: " + error.Message, true);
         footer = Fill("Image information", r => footerArea = r);
         Host = new(new LayoutParticipant(Suggest, Arrange));
         Host.Bind(header, DrawHeader);
@@ -41,7 +50,7 @@ internal sealed class ImagePanel : ICrystalPanel
         Host.Bind(outputLayout, output.OnDraw, output, output);
         Host.Bind(open);
         Host.Bind(save);
-        Host.Bind(viewport, DrawImage);
+        Host.Bind(tabs.Host);
         Host.Bind(footer, DrawFooter);
 
         if (initialPath is not null)
@@ -103,7 +112,9 @@ internal sealed class ImagePanel : ICrystalPanel
         y += headerHeight;
         Row(inputLayout, open.Layout);
         Row(outputLayout, save.Layout);
-        Add(viewport, 0, y, size.Width, bodyHeight);
+        // Always arrange the tab host, including a zero-size body, so offscreen headers withdraw.
+        if (tabs.Host.Layout.Suggest((size.Width, bodyHeight)).FirstOrDefault() is { } tabPlan)
+            slots.Add(new(tabPlan, (0, y)));
         y += bodyHeight;
         Add(footer, 0, y, size.Width, footerHeight);
         yield return new(owner, size, "CrystalImageLab", orientation, slots);
@@ -132,42 +143,71 @@ internal sealed class ImagePanel : ICrystalPanel
             new LayoutPlacement(slot.Proposition, (at.X + slot.Offset.X, at.Y + slot.Offset.Y)).Arrange();
     }
 
-    private void Open()
+    private void Open() => OpenPath(input.Text.Trim());
+
+    internal bool OpenPath(string path)
     {
         try
         {
-            string path = Path.GetFullPath(input.Text.Trim());
-            var opened = WorkingImage.Open(path);
-            string destination = Path.Combine(Path.GetDirectoryName(path)!, Path.GetFileNameWithoutExtension(path) + "-export.png");
-            image = opened;
-            source = path;
-            output.Text = destination;
-            save.Enabled = true;
+            var document = ImageDocument.Open(Path.GetFullPath(path));
+            var tab = new DocumentTab(document, renderer, t => tabs.Select(t), CloseTab);
+            documents.Add(tab);
+            tabs.Select(tab);
             ShowStatus("Opened image. Edit the output path to export an 8-bit PNG.");
+            return true;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
             Report("Open failed: " + e.Message, true);
+            return false;
         }
     }
 
-    private void Save()
+    internal void SelectDocument(ImageDocument document) =>
+        tabs.Select(documents.Items.Cast<DocumentTab>().Single(t => ReferenceEquals(t.Document, document)));
+
+    internal void CloseDocument(ImageDocument document) =>
+        CloseTab(documents.Items.Cast<DocumentTab>().Single(t => ReferenceEquals(t.Document, document)));
+
+    private void CloseTab(DocumentTab tab)
     {
-        if (image is null) return;
+        if (tab.Document.IsModified)
+        {
+            Report("Document has modifications. Closing modified documents is not yet supported.", true);
+            return;
+        }
+        documents.Remove(tab);
+        ShowStatus(SelectedDocument is null ? "No documents. Open an image to begin." : "Closed " + tab.Document.Title);
+    }
+
+    private void SelectedChanged()
+    {
+        if (previousDocument is { } old) old.ExportPath = output.Text;
+        previousDocument = SelectedDocument;
+        output.Text = previousDocument?.ExportPath ?? "";
+        save.Enabled = previousDocument is not null;
+        ShowStatus(previousDocument is null ? "Open an image to begin." : "Selected " + previousDocument.Title);
+    }
+
+    internal bool ExportSelected(string path)
+    {
+        if (SelectedDocument is not { } document) return false;
         try
         {
-            string path = Path.GetFullPath(output.Text.Trim());
-            // The initial exporter is deliberately non-destructive. Do not replace the input file.
-            if (string.Equals(path, source, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
-                throw new IOException("Choose a path different from the source image.");
-            WorkingImage.SavePng(image, path);
-            ShowStatus("Saved PNG: " + path);
+            output.Text = path;
+            document.ExportPath = path;
+            document.Export();
+            ShowStatus("Saved PNG: " + Path.GetFullPath(path.Trim()));
+            return true;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
             Report("Save failed: " + e.Message, true);
+            return false;
         }
     }
+
+    private void Save() => ExportSelected(output.Text);
 
     public void ShowStatus(string message) => Report(message, false);
 
@@ -184,28 +224,12 @@ internal sealed class ImagePanel : ICrystalPanel
         DrawText(canvas, headerArea, "ION  /  Floating-point image workspace", 12, Ion.Secondary, 44);
     }
 
-    private void DrawImage(SKCanvas canvas)
-    {
-        var area = ToRect(viewArea);
-        using var restore = new SKAutoCanvasRestore(canvas, true);
-        canvas.ClipRect(area);
-        using var paint = new SKPaint { Color = Ion.Viewport };
-        canvas.DrawRect(area, paint);
-        if (image is null)
-        {
-            DrawText(canvas, viewArea, "Open an image to begin", 16, Ion.Secondary, 28);
-            return;
-        }
-        var fitted = WorkingImage.Fit(area, image.Width, image.Height);
-        if (fitted.Width > 0 && fitted.Height > 0)
-            WorkingImage.Draw(canvas, image, fitted);
-    }
-
     private void DrawFooter(SKCanvas canvas)
     {
-        string info = image is null ? "No image loaded" :
-            $"{Path.GetFileName(source)}  |  {image.Width} × {image.Height}  |  {image.PixelFormat}  |  straight alpha";
-        DrawText(canvas, footerArea, info, 14, Ion.Violet, 21);
+        var document = SelectedDocument;
+        string info = document is null ? "No image loaded" :
+            $"{document.Title}  |  {document.Image.Width} × {document.Image.Height}  |  {document.Image.PixelFormat}  |  straight alpha";
+        DrawText(canvas, footerArea, info, 14, document?.IsModified == true ? Ion.Amber : Ion.Violet, 21);
         DrawText(canvas, footerArea, status, 13, failure ? Ion.Amber : Ion.Secondary, 43);
     }
 
@@ -223,7 +247,14 @@ internal sealed class ImagePanel : ICrystalPanel
 
     public bool Handle(CrystalPanelKey key)
     {
-        if (key.OtherModifiers || key.Control) return false;
+        if (key.OtherModifiers) return false;
+        if (key.Control)
+        {
+            if (key.Key == KeyCode.Tab) return tabs.SelectRelative(key.Shift ? -1 : 1);
+            if ((int)key.Key is 'w' or 'W' or 23 && SelectedDocument is { } document)
+            { CloseDocument(document); return true; }
+            return false;
+        }
         if (key.Key == KeyCode.Enter)
         {
             if (input.IsFocused) { Open(); return true; }
@@ -245,6 +276,10 @@ internal sealed class ImagePanel : ICrystalPanel
         if (disposed) return;
         disposed = true;
         Host.Dispose();
+        tabs.SelectionChanged -= SelectedChanged;
+        tabs.Dispose();
+        documents.Clear();
+        previousDocument = null;
         open.Dispose();
         save.Dispose();
         openLabel.Dispose();
@@ -253,6 +288,5 @@ internal sealed class ImagePanel : ICrystalPanel
         output.Dispose();
         foreach (var typeface in renderer.TypefaceCache.Values.Distinct()) typeface.Dispose();
         renderer.TypefaceCache.Clear();
-        image = null; // Managed FEisel, no ownership of native resources between calls.
     }
 }
