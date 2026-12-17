@@ -4,6 +4,10 @@
     {
       "id": "Lightning.Tests",
       "project": "DotNet/Libs/Lightning.V1/Lightning.Tests/Lightning.Tests.csproj"
+    },
+    {
+      "id": "CrystalImageLab.Tests",
+      "project": "DotNet/Apps/CrystalImageLab/CrystalImageLab.Tests/CrystalImageLab.Tests.csproj"
     }
   ],
   "exclusions": {

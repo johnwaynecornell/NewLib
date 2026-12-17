@@ -4,6 +4,13 @@ NewLib is a family of .NET 10 libraries that provide mathematical primitives, im
 
 ---
 
+## Applications
+
+- [CrystalImageLab](DotNet/Apps/CrystalImageLab/README.md) — a Crystal-based
+  floating-point image workspace (Ion theme). See the
+  [image-processing inventory](docs/CrystalImageLab-Inventory.md) for the
+  existing primitives and future reuse opportunities.
+
 ## Relationship to the NewAge workspace
 
 NewLib sits on top of two workspace repos:
