@@ -45,11 +45,11 @@ portrait images, JPEG and a PNG with translucent colored pixels.
    clipboard paste, hover and keyboard focus.
 4. Output path defaults to a neighboring `-export.png` file. Change it to a
    writable destination, choose **Save PNG**, then open that PNG. The export is
-   8-bit RGBA, not a serialized float buffer. Existing destination files are
-   replaced after successful encoding; source path is rejected. Test invalid
-   extension/unwritable path and verify the status reports failure without
-   losing the working image. Choose a disposable destination for overwrite
-   testing.
+   8-bit RGBA, not a serialized float buffer. Existing destination paths are
+   refused, including the source path. Try saving again to the same path:
+   the application should report that the destination exists, leave the
+   existing file unchanged, and allow saving to a new path. Test invalid
+   extension/unwritable path and verify failure does not lose the working image.
 5. Open and close a few times; verify prompt application shutdown, no remaining
    process, and no locked input or output files. Launch with an image argument
    from an unrelated working directory as well.

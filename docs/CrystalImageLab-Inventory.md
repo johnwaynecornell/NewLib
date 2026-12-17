@@ -83,7 +83,8 @@ ImageLab chooses a narrow application policy instead:
   thus cannot display unrestricted float range.
 - PNG export explicitly creates a temporary BEisel with clamped/rounded
   channels (NaN maps to zero), uses an unpremultiplied view, checks encode
-  success and replaces the destination from a sibling temporary file.
+  success and publishes the destination from a sibling temporary file only
+  if the output path is unused. Existing files are never overwritten.
   Working FEisel is not changed. No claim of preserving ICC metadata,
   EXIF, animation, or HDR in an 8-bit PNG.
 

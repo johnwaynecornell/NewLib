@@ -97,6 +97,38 @@ public sealed class WorkingImageTests : IDisposable
         Assert.Throws<ArgumentException>(() => WorkingImage.SavePng(new FEisel(1, 1), Path.Combine(folder, "bad.jpg")));
     }
 
+    [Fact]
+    public void SavePngRefusesExistingFileWithoutChangingIt()
+    {
+        string file = Path.Combine(folder, "existing.png");
+        byte[] original = { 1, 3, 5, 7 };
+        File.WriteAllBytes(file, original);
+
+        var error = Assert.Throws<IOException>(() => WorkingImage.SavePng(new FEisel(2, 1), file));
+        Assert.Contains("already exists", error.Message);
+        Assert.Equal(original, File.ReadAllBytes(file));
+        Assert.Equal(new[] { file }, Directory.GetFiles(folder));
+    }
+
+    [Fact]
+    public void SavingAgainRequiresAnUnusedOutputPath()
+    {
+        string file = Path.Combine(folder, "export.png");
+        var image = new FEisel(1, 1);
+        image.m[0, 0] = new rgba_f(1, 0, 0, 1);
+        WorkingImage.SavePng(image, file);
+        byte[] original = File.ReadAllBytes(file);
+
+        image.m[0, 0] = new rgba_f(0, 1, 0, 1);
+        Assert.Throws<IOException>(() => WorkingImage.SavePng(image, file));
+        Assert.Equal(original, File.ReadAllBytes(file));
+        Assert.Equal(new[] { file }, Directory.GetFiles(folder));
+
+        string next = Path.Combine(folder, "export-2.png");
+        WorkingImage.SavePng(image, next);
+        AssertNear(image.m[0, 0], WorkingImage.Open(next).m[0, 0]);
+    }
+
     private static void AssertNear(rgba_f expected, rgba_f actual)
     {
         Assert.InRange(Math.Abs(expected.r - actual.r), 0, .003f);

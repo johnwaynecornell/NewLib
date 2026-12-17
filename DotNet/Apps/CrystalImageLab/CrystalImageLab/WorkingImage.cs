@@ -67,6 +67,10 @@ internal static class WorkingImage
     {
         if (!string.Equals(Path.GetExtension(path), ".png", StringComparison.OrdinalIgnoreCase))
             throw new ArgumentException("Use a .png output path.");
+        string destination = Path.GetFullPath(path);
+        if (Path.Exists(destination))
+            throw new IOException("Destination already exists. Choose a new output path.");
+
         var export = new BEisel(image.Width, image.Height);
         for (int y = 0; y < image.Height; y++)
         for (int x = 0; x < image.Width; x++)
@@ -75,18 +79,31 @@ internal static class WorkingImage
             export.m[y, x] = new rgba_b(Byte(p.r), Byte(p.g), Byte(p.b), Byte(p.a));
         }
 
-        // Encode before replacing a file; stage in the same directory to avoid truncated output.
-        string destination = Path.GetFullPath(path);
+        // Stage in the same directory; publish only a complete PNG and never overwrite.
         string temporary = Path.Combine(Path.GetDirectoryName(destination)!, $".ion-{Guid.NewGuid():N}.tmp");
+        // CreateNew establishes ownership before the cleanup scope begins.
+        var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write);
         try
         {
-            PixDataEisel.WithBitmapView(export, bitmap =>
+            using (stream)
             {
-                using var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write);
-                if (!bitmap.Encode(stream, SKEncodedImageFormat.Png, 100))
-                    throw new IOException("PNG encoding failed.");
-            }, SKAlphaType.Unpremul);
-            File.Move(temporary, destination, overwrite: true);
+                PixDataEisel.WithBitmapView(export, bitmap =>
+                {
+                    if (!bitmap.Encode(stream, SKEncodedImageFormat.Png, 100))
+                        throw new IOException("PNG encoding failed.");
+                }, SKAlphaType.Unpremul);
+            }
+
+            // The preflight check is only for UX: another writer may create the
+            // destination during encoding. The move must refuse that too.
+            try
+            {
+                File.Move(temporary, destination, overwrite: false);
+            }
+            catch (IOException e) when (Path.Exists(destination))
+            {
+                throw new IOException("Destination already exists. Choose a new output path.", e);
+            }
         }
         finally
         {
