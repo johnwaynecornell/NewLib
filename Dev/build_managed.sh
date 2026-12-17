@@ -73,3 +73,4 @@ newage_managed_build_directory DotNet/Libs/Lightning.V1
 newage_managed_build_directory DotNet/Libs/NewLib
 newage_managed_build_directory DotNet/Libs/GLInterop
 
+newage_managed_build_directory DotNet/Apps/CrystalImageLab
