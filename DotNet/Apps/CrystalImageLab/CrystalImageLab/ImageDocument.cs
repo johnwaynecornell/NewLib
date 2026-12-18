@@ -10,16 +10,37 @@ internal sealed class ImageDocument
     {
         Image = image;
         SourcePath = Path.GetFullPath(sourcePath);
-        ExportPath = Path.Combine(Path.GetDirectoryName(SourcePath)!, Path.GetFileNameWithoutExtension(SourcePath) + "-export.png");
+        Title = Path.GetFileName(SourcePath);
+        SuggestedExportPath = ExportPath = Path.Combine(Path.GetDirectoryName(SourcePath)!, Path.GetFileNameWithoutExtension(SourcePath) + "-export.png");
     }
 
     internal FEisel Image { get; }
-    internal string SourcePath { get; }
-    internal string Title => Path.GetFileName(SourcePath);
+    internal string? SourcePath { get; }
+    internal string Title { get; }
     internal string ExportPath { get; set; }
     internal bool IsModified { get; set; }
     internal ImageViewportState Viewport { get; } = new();
 
+    private ImageDocument(FEisel image, string title, string exportPath)
+    {
+        Image = image;
+        Title = title;
+        SuggestedExportPath = ExportPath = exportPath;
+        IsModified = true;
+    }
+
+    internal static ImageDocument Generated(FEisel image, ImageDocument source, string operation, string operationId)
+    {
+        // Export suggestions derive from a valid original path or a prior generated suggestion;
+        // never from an arbitrary display title or a user's partially edited export field.
+        string origin = source.SourcePath ?? source.SuggestedExportPath;
+        string stem = Path.GetFileNameWithoutExtension(origin);
+        if (stem.Length > 100) stem = stem[..100];
+        string path = Path.Combine(Path.GetDirectoryName(origin)!, stem + "-" + operationId + ".png");
+        return new(image, source.Title + " — " + operation, path);
+    }
+
+    internal string SuggestedExportPath { get; private init; } = "";
     internal static ImageDocument Open(string path) => new(WorkingImage.Open(path), path);
     internal void Export()
     {

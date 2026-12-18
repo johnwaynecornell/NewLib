@@ -3,8 +3,9 @@
 CrystalImageLab is NewLib's first image-processing application built on a
 Crystal panel. It uses FEisel / rgba_f as the only authoritative working image.
 Each open image has an independent document and working image. The experimental
-CrystalTabs control presents one document at a time; transform editing remains
-future work. See [CrystalTabs architecture](CrystalTabs.md).
+CrystalTabs control presents one document at a time. The operation inspector
+creates independent floating-point results without editing their source. See
+[CrystalTabs architecture](CrystalTabs.md) and [described parameters](DescribedParameters.md).
 
 ## Build and run
 
@@ -16,6 +17,7 @@ dependencies in that order. For an already built workspace:
 newage_build_managed.sh NewLib Debug
 CrystalImageLab
 CrystalImageLab "/path/to/a picture.png"
+CrystalImageLab --workers 4 "/path/to/a picture.png"
 newage_test.sh managed NewLib Debug --select managed:CrystalImageLab.Tests
 ```
 
@@ -25,6 +27,42 @@ discovery follows the entered workspace's lane. The csproj is a consumer of
 staged references, not an offering. Its references correspond to
 `newage_csproj apply CrystalImageLab/CrystalImageLab.csproj NewLib_Crystal --recursive --dry-run`
 (run from this directory). No app manifest is necessary.
+
+## Operations
+
+| Operation | Parameter | Policy |
+| --- | --- | --- |
+| Invert | None | RGB = 1 − RGB; alpha unchanged; Fill avoids legacy blend. |
+| Grayscale | None | Existing RGB magnitude / √3; alpha unchanged. |
+| Smooth | Radius, 0–16 px | Existing clipped box average of straight RGBA. |
+| Sobel | Combined, Horizontal, Vertical | Existing signed directional gradients or magnitude; alpha set to 1. |
+| Weighted | Center weight, 1–32 | Normalized positive 3×3 kernel; neighboring weights 1, clipped edges, all channels. |
+
+Select an operation, edit its parameter (if any), select Defaults to reset
+or Apply to create a new tab. Numeric input uses decimal point/invariant
+culture. Click the Sobel choice button to cycle directions. Invalid drafts
+are displayed in amber and prevent application. Each operation retains its
+own draft/configuration across switching. Direction names follow NewLib
+method names (Horizontal responds to horizontal edges). Signed RGB is not
+clamped; the on-screen display and PNG export have limited range.
+
+Generated documents have no original path, a descriptive title and a
+suggested sibling export filename; if it already exists, choose a different
+path. They remain marked modified after PNG export, since PNG is not a
+floating-point checkpoint. Closing a modified tab offers explicit Discard
+and Keep buttons in the footer, targeted to that tab (not necessarily
+the selected tab). Selection changes cancel a pending discard. Native
+window shutdown retains the existing immediate-exit behavior; export desired
+results before leaving the application.
+
+Execution is synchronous. By default the app runs serially for debugging;
+`--workers N` (1–64, 1 is serial) enables existing Lightning row slicing
+for Fill-based transformations, Smooth and the weighted filter. The
+current Sobel convolution itself remains serial, with sliced alpha restore.
+The app owns and joins the optional batch at shutdown, on the window
+thread; no concurrent document mutations, background scheduler or UI work
+on workers. Worker delegates should not throw, per Lightning's current
+implementation. No general speedup is promised; large radii remain costly.
 
 ## Linux and Windows smoke procedure
 
@@ -58,10 +96,22 @@ portrait images, JPEG and a PNG with translucent colored pixels.
    the application should report that the destination exists, leave the
    existing file unchanged, and allow saving to a new path. Test invalid
    extension/unwritable path and verify failure does not lose the working image.
-6. Close all tabs, verify the empty viewport and disabled Save PNG, then
+6. Select Invert and Apply. Check a new tab, source unchanged, transparency
+   preserved. Select Smooth, enter -1 or 17, check amber validation and
+   disabled Apply; restore Defaults, then enter 0 and Apply for an independent
+   identity result. Try radius 3, Grayscale, each Sobel direction (opaque),
+   and Weighted with center weights 1 and 8. Apply a filter to a generated
+   document, switch to its source, verify unchanged image and independent
+   output paths. Try export twice, verify no overwrite.
+7. Close an unselected generated tab. Verify the selected tab does not
+   change, Keep leaves the result available, and Discard removes only the
+   named result. Try closing a selected result with Ctrl+W, then discard.
+   Resize narrow and wide with each editor and while discard is pending.
+8. Close all tabs, verify the empty viewport and disabled Save PNG, then
    reopen an image. Open and close a few times; verify prompt application shutdown, no remaining
    process, and no locked input or output files. Launch with an image argument
-   from an unrelated working directory as well.
+   from an unrelated working directory as well. Repeat operations with
+   `--workers 4` and confirm identical outputs and prompt process shutdown.
 
 The application uses path text fields rather than a platform-specific file
 picker. Operations are synchronous; large files may briefly block interaction.

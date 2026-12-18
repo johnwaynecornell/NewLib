@@ -63,4 +63,72 @@ public sealed class DocumentTests : IDisposable
         Assert.True(panel.OpenPath(one));
         Assert.NotSame(aImage, panel.SelectedDocument!.Image);
     }
+
+    [Fact]
+    public void InspectorGeneratesIndependentDocumentsValidatesAndConfirmsDiscard()
+    {
+        using var panel = new ImagePanel(new CrystalPanelServices(), null);
+        Assert.False(panel.ApplySelectedOperation());
+        var path = Image("source.png", 3, 2, new(.5f, .25f, 0, .5f));
+        Assert.True(panel.OpenPath(path));
+        var original = panel.SelectedDocument!;
+        original.Image.m[1, 2] = new rgba_f(2, -.5f, .25f, .25f);
+        var inspector = panel.Inspector;
+        inspector.Select(inspector.Operations.Single(op => op.Id == "smooth"));
+        inspector.EditText("radius", "17");
+        Assert.NotNull(inspector.ValidationError);
+        Assert.False(panel.ApplySelectedOperation());
+        Assert.Single(panel.Documents);
+        inspector.Reset();
+        Assert.Null(inspector.ValidationError);
+        inspector.EditText("radius", "0");
+        Assert.True(panel.ApplySelectedOperation());
+        var smooth = panel.SelectedDocument!;
+        Assert.Null(smooth.SourcePath);
+        Assert.True(smooth.IsModified);
+        Assert.Contains("Smooth(0)", smooth.Title);
+        Assert.NotSame(original.Image.m, smooth.Image.m);
+        Assert.Equal(original.Image.m[1, 2], smooth.Image.m[1, 2]);
+        inspector.Select(inspector.Operations.Single(op => op.Id == "sobel"));
+        inspector.ChooseNext("direction");
+        Assert.True(panel.ApplySelectedOperation());
+        var sobel = panel.SelectedDocument!;
+        Assert.Contains("Horizontal", sobel.Title);
+        Assert.All(sobel.Image.m.Cast<rgba_f>(), p => Assert.Equal(1f, p.a));
+        Assert.Equal(new rgba_f(2, -.5f, .25f, .25f), original.Image.m[1, 2]);
+
+        var export = Path.Combine(folder, "generated.png");
+        Assert.True(panel.ExportSelected(export));
+        var bytes = File.ReadAllBytes(export);
+        Assert.False(panel.ExportSelected(export));
+        Assert.Equal(bytes, File.ReadAllBytes(export));
+        Assert.True(sobel.IsModified);
+
+        panel.CloseDocument(smooth); // not selected
+        Assert.Same(sobel, panel.SelectedDocument);
+        Assert.Same(smooth, panel.PendingDiscard);
+        panel.CancelDiscard();
+        Assert.Equal(3, panel.Documents.Count);
+        panel.CloseDocument(smooth);
+        Draw();
+        panel.ConfirmDiscard();
+        Assert.Equal(2, panel.Documents.Count);
+        Assert.Same(sobel, panel.SelectedDocument);
+        panel.CloseDocument(sobel);
+        panel.ConfirmDiscard();
+        Assert.Same(original, panel.SelectedDocument);
+        Draw();
+        Assert.Equal(0, original.Image.LockCount);
+        Assert.Equal(0, smooth.Image.LockCount);
+        Assert.Equal(0, sobel.Image.LockCount);
+
+        void Draw()
+        {
+            var plan = Assert.Single(panel.Host.Layout.Suggest((1000, 720)));
+            panel.Host.Layout.Arrange(plan, (0, 0));
+            using var bitmap = new SkiaSharp.SKBitmap(1000, 720);
+            using var canvas = new SkiaSharp.SKCanvas(bitmap);
+            panel.Host.OnDraw(canvas);
+        }
+    }
 }
