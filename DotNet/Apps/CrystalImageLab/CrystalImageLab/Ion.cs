@@ -1,6 +1,7 @@
 using System.Drawing;
 using CrystalSkia.net;
 using SkiaSharp;
+using CrystalLayout;
 
 namespace CrystalImageLab;
 
@@ -24,5 +25,34 @@ internal static class Ion
         Font = new() { Family = Family, Foreground = Foreground, SuggestedFontSize = 14 },
         Padding = new SizeF(12, 5)
     };
+    internal static CrystalButtonStyle TabButton { get; } = Button with
+    {
+        Background = SKColors.Transparent, Border = SKColors.Transparent, Padding = new SizeF(6, 2),
+        CornerRadius = 3
+    };
+    internal static CrystalListStyle Tabs { get; } = new()
+    {
+        Background = Graphite, Border = Border, Current = Secondary, Chosen = Cyan,
+        Hover = SKColor.Parse("#26383C"), Unfulfilled = Amber, Padding = new SizeF(3, 3)
+    };
+    internal static CrystalScrollBarStyle TabScroll { get; } = new()
+    {
+        BackgroundColor = ToColor(Obsidian), ThumbColor = ToColor(Border),
+        ThumbHoverColor = ToColor(Secondary), ThumbDragColor = ToColor(Cyan)
+    };
+    internal static void DrawTabOverlay(SKCanvas canvas, CrystalListItemVisual visual)
+    {
+        using var paint = new SKPaint { Color = visual.IsChosen ? Cyan : visual.IsCurrent ? Secondary : SKColors.Transparent };
+        if (visual.IsChosen)
+            canvas.DrawRect(SKRect.Create(visual.Allocation.Left, visual.Allocation.Bottom - 2, visual.Allocation.Width, 2), paint);
+        else if (visual.IsCurrent)
+        {
+            paint.Style = SKPaintStyle.Stroke;
+            paint.StrokeWidth = 1;
+            var rect = visual.Allocation;
+            rect.Inflate(-.5f, -.5f);
+            canvas.DrawRect(rect, paint);
+        }
+    }
     internal static Color ToColor(SKColor c) => Color.FromArgb(c.Alpha, c.Red, c.Green, c.Blue);
 }
