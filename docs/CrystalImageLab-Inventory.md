@@ -106,3 +106,24 @@ These gaps merit focused work, not a broad modernization. The companion
 CrystalImageLab.Tests suite characterizes Fill/Clear, Sobel, sampling, smoothing,
 non-square bridge layout, raw float precision/lease release, alpha rendering,
 PNG export and layout negotiation.
+
+## Operations pilot (December 2026)
+
+The app now exposes Invert (Fill with rgba_f.Invert to avoid legacy Clear
+blending), GreyScale, Smooth (radius 0–16), signed Sobel directions or
+SobelCombine (restore alpha to 1 via Fill), and a normalized positive
+3×3 weighted kernel with adjustable center weight via the oriented
+Filter<rgba_f> target API and identity orientation. These are application
+policies; the underlying library contracts have not changed. All five
+allocate independent outputs and retain unrestricted RGB. Smoothing and
+weighted filtering average straight RGBA, not premultiplied or linear-light
+samples. Interpolation requiring a second document is deferred until document
+selection is needed as a parameter type.
+
+The app offers opt-in Lightning Batch row slicing (`--workers N`); serial
+remains the default. Automated parity checks compare the five operations
+on non-square floating-point samples with three workers. The batch is
+owned by the window thread and joined at shutdown. Current worker exceptions
+are not marshaled to the caller, and nested batches remain unsupported;
+the pilot delegates only validated, independent row work. No claims about
+speedup or Smooth2 equivalence are made.
