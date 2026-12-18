@@ -127,3 +127,13 @@ owned by the window thread and joined at shutdown. Current worker exceptions
 are not marshaled to the caller, and nested batches remain unsupported;
 the pilot delegates only validated, independent row work. No claims about
 speedup or Smooth2 equivalence are made.
+
+Responsive operations follow-up: Interpolate uses FEisel.Interpolate with
+matching dimensions and distinct source identities, straight-channel RGBA
+including alpha, and independent output. The UI captures a second document
+via the active-tab adapter; execution retains the reference even if a tab
+is closed. Optional Lightning slices now belong to the dedicated processing
+thread. UI reads and scoped pixel leases remain on the UI thread; computation
+reads immutable source arrays and writes distinct output arrays. The app
+does not yet support cancellation or arbitrary reference-valued parameter
+deep snapshots. Weighted kernels remain fixed 3×3 with a center weight.

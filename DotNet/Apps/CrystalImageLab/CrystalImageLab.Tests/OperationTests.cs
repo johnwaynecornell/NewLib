@@ -82,7 +82,10 @@ public sealed class OperationTests
     public void BatchSlicingMatchesSerialOnNonSquareImages()
     {
         var source = Source();
-        var executions = ImageOperations.Create().Select(op => op.Capture()).ToArray();
+        var operations = ImageOperations.Create();
+        var second = new ImageDocument(Source(), Path.Combine(Path.GetTempPath(), "second.png"));
+        operations.OfType<InterpolateOperation>().Single().Secondary.Value = second;
+        var executions = operations.Select(op => op.Capture()).ToArray();
         var expected = executions.Select(op => op.Apply(source)).ToArray();
         var previous = _Threading.Batch.batch;
         var batch = new _Threading.Batch(3);

@@ -88,19 +88,24 @@ immutable values or define consumer-specific copying/ownership.
 ImageOperation registers typed parameters explicitly, and exposes them as an
 ordered read-only IParameter collection. Capture validates and reads each
 current value once, then returns an execution whose title and computation
-use the captured values. The pilot uses scalar int, float and enum values,
-so captures are independent of later edits. Capture and execution are on the
-UI thread sequentially; no guarantee of an atomic cross-thread snapshot or
+use the captured values. The pilot uses scalar int, float and enum values and a document reference for
+Interpolate; captures retain that reference and its read-only FEisel. Capture
+is on the UI thread and execution is on a dedicated processing thread; no guarantee of an atomic cross-thread snapshot or
 of synchronized arbitrary external getters is made.
 
-OperationInspector is a separate Crystal presentation. It discovers integer
+OperationInspector is a separate Crystal presentation. A presentation
+selection delegate can override the default editor kind for an operation
+and parameter; Smooth uses IntegerStepper and Interpolate uses ActiveDocument.
+Default selection chooses permitted choices, numeric text or textual input.
+Adapters subscribe to ValueChanged and withdraw subscriptions on disposal;
+external changes and normalized results synchronize the editor, without
+rewriting valid partially typed numeric drafts unnecessarily. It discovers integer
 and floating values (invariant-culture text input), permitted choices (cycle
 button), bounds and units. Valid edits immediately update configuration;
 invalid text leaves the last valid value in place, displays feedback and
 disables Apply. Reset updates the typed values and editor drafts. Operation
 choices retain their independent configurations/drafts while switching.
-The pilot's local configuration does not require live external-binding UI
-synchronization.
+The UI observes explicit parameter notifications; external storage still requires Refresh.
 
 ## Future migration
 

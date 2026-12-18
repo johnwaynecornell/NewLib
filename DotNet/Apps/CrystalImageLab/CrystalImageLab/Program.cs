@@ -1,6 +1,5 @@
 using CrystalCatalystLibrary.net;
 using CrystalSkia.net;
-using Lightning;
 
 namespace CrystalImageLab;
 
@@ -37,31 +36,14 @@ internal static class Program
         }
         Application.Init([]);
         ImagePanel? panel = null;
-        var previousBatch = _Threading.Batch.batch;
-        _Threading.Batch? owned = null;
-        try
-        {
-            if (workers > 1 && previousBatch is null)
-                _Threading.Batch.batch = owned = new _Threading.Batch(workers);
-            using var window = new CrystalPanelWindow(
-                services => panel = new ImagePanel(services, path),
-                "CrystalImageLab — Ion", 1000, 720, new CrystalPanelWindowOptions
-                {
-                    Background = Ion.Obsidian,
-                    Margins = new(12, 10, 12, 10),
-                    HandleCommand = key => panel?.Handle(key) == true
-                });
-            return window.Run();
-        }
-        finally
-        {
-            if (owned is not null)
+        using var window = new CrystalPanelWindow(
+            services => panel = new ImagePanel(services, path, workers),
+            "CrystalImageLab — Ion", 1000, 720, new CrystalPanelWindowOptions
             {
-                _Threading.Batch.batch = previousBatch;
-                owned.Exit();
-                owned.Complete?.Dispose();
-                owned.Initiate.Dispose();
-            }
-        }
+                Background = Ion.Obsidian,
+                Margins = new(12, 10, 12, 10),
+                HandleCommand = key => panel?.Handle(key) == true
+            });
+        return window.Run();
     }
 }

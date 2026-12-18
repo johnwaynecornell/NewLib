@@ -7,7 +7,7 @@ namespace CrystalImageLab.Operations;
 internal static class ImageOperations
 {
     internal static ImageOperation[] Create() =>
-        [new InvertOperation(), new GrayscaleOperation(), new SmoothOperation(), new SobelOperation(), new WeightedOperation()];
+        [new InvertOperation(), new GrayscaleOperation(), new SmoothOperation(), new SobelOperation(), new WeightedOperation(), new InterpolateOperation()];
 }
 
 internal sealed class InvertOperation() : ImageOperation("invert", "Invert", "Invert RGB around 1; retain straight alpha.")
@@ -94,5 +94,37 @@ internal sealed class WeightedOperation : ImageOperation
         // Point/target-oriented API normalizes without the legacy Clear blend.
         source.filter(new Filter<rgba_f> { m = weights, cx = 1, cy = 1 }, Mat2D_d.initIdentity(), result);
         return result;
+    }
+}
+
+internal sealed class InterpolateOperation : ImageOperation
+{
+    internal Parameter<ImageDocument?> Secondary { get; }
+    internal Parameter<float> Amount { get; }
+    internal InterpolateOperation() : base("interpolate", "Interpolate", "Blend straight RGBA with a captured second document.")
+    {
+        Secondary = Register(new Parameter<ImageDocument?>("secondary", new("Second image", "Capture another open document", null)));
+        Amount = Register(new Parameter<float>("amount", new("Amount", "0 = source, 1 = second image", .5f,
+            range: new(0f, 1f), validate: v => float.IsFinite(v) ? null : "Expected a finite amount.")));
+    }
+
+    internal string? CheckSource(ImageDocument? source)
+    {
+        if (source is null) return "Open an image first.";
+        if (Secondary.Value is not { } second) return "Select a second tab, then capture it with Use active.";
+        if (ReferenceEquals(source, second)) return "Switch to a different source tab.";
+        return source.Image.Width != second.Image.Width || source.Image.Height != second.Image.Height
+            ? "Source and second image must have identical dimensions." : null;
+    }
+
+    protected override string Describe(OperationSnapshot values) =>
+        $"Interpolate({values.Get(Amount).ToString("G", CultureInfo.InvariantCulture)}, {values.Get(Secondary)?.Title ?? throw new ArgumentException("Capture a second image.")})";
+
+    protected override FEisel Execute(FEisel source, OperationSnapshot values)
+    {
+        var second = values.Get(Secondary)?.Image ?? throw new ArgumentException("Capture a second image.");
+        if (ReferenceEquals(source, second) || source.Width != second.Width || source.Height != second.Height)
+            throw new ArgumentException("Select a distinct second image with identical dimensions.");
+        return source.Interpolate(second, values.Get(Amount));
     }
 }

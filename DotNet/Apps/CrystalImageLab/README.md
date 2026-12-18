@@ -11,9 +11,15 @@ creates independent floating-point results without editing their source. See
 
 Enter a configured NewAge workspace with JWCEssentials, CrystalCatalystLibrary
 and NewLib registered. Build native dependencies as usual, then managed
-dependencies in that order. For an already built workspace:
+dependencies in that order. This milestone requires the coordinated CrystalCatalystLibrary
+`feature/panel-close-negotiation` branch (native and managed).
+For review, check out both feature branches and build in dependency order:
 
 ```bash
+newage_build_native.sh JWCEssentials Debug
+newage_build_managed.sh JWCEssentials Debug
+newage_build_native.sh CrystalCatalystLibrary Debug
+newage_build_managed.sh CrystalCatalystLibrary Debug
 newage_build_managed.sh NewLib Debug
 CrystalImageLab
 CrystalImageLab "/path/to/a picture.png"
@@ -37,12 +43,20 @@ staged references, not an offering. Its references correspond to
 | Smooth | Radius, 0–16 px | Existing clipped box average of straight RGBA. |
 | Sobel | Combined, Horizontal, Vertical | Existing signed directional gradients or magnitude; alpha set to 1. |
 | Weighted | Center weight, 1–32 | Normalized positive 3×3 kernel; neighboring weights 1, clipped edges, all channels. |
+| Interpolate | Second document, amount 0–1 | Existing straight-channel RGBA interpolation, equal dimensions required. |
 
 Select an operation, edit its parameter (if any), select Defaults to reset
 or Apply to create a new tab. Numeric input uses decimal point/invariant
 culture. Click the Sobel choice button to cycle directions. Invalid drafts
 are displayed in amber and prevent application. Each operation retains its
-own draft/configuration across switching. Direction names follow NewLib
+own draft/configuration across switching. Smooth has a range-aware minus/plus
+stepper with direct numerical entry; the same semantic Parameter<int>
+can use another editor. For Interpolate, select the second image tab, choose
+Interpolate, click **Use active tab**, then switch to the desired source
+tab. The second image title appears in the parameter label. Equal dimensions
+and distinct documents are required. Edit Amount, where 0 is the source and
+1 is the second image. Closing a captured second tab clears the inspector
+selection but never changes an already captured execution. Direction names follow NewLib
 method names (Horizontal responds to horizontal edges). Signed RGB is not
 clamped; the on-screen display and PNG export have limited range.
 
@@ -51,18 +65,42 @@ suggested sibling export filename; if it already exists, choose a different
 path. They remain marked modified after PNG export, since PNG is not a
 floating-point checkpoint. Closing a modified tab offers explicit Discard
 and Keep buttons in the footer, targeted to that tab (not necessarily
-the selected tab). Selection changes cancel a pending discard. Native
-window shutdown retains the existing immediate-exit behavior; export desired
-results before leaving the application.
+the selected tab). Selection changes cancel a pending discard. Whole-window
+closure negotiates through ICrystalPanel.OnCloseRequested: with modified
+documents or pending work, Discard and Keep appear in the footer. Keep
+preserves documents. Discard authorizes closure; if processing is active,
+the app waits without blocking the UI and suppresses only the completed
+result. Keep can revoke the decision while waiting; once completion is
+consumed and a close is posted, the decision is final. Repeated requests
+do not recursively close. Forced Dispose joins the worker synchronously.
 
-Execution is synchronous. By default the app runs serially for debugging;
-`--workers N` (1–64, 1 is serial) enables existing Lightning row slicing
-for Fill-based transformations, Smooth and the weighted filter. The
-current Sobel convolution itself remains serial, with sliced alpha restore.
-The app owns and joins the optional batch at shutdown, on the window
-thread; no concurrent document mutations, background scheduler or UI work
-on workers. Worker delegates should not throw, per Lightning's current
-implementation. No general speedup is promised; large radii remain costly.
+## Processing and Ion Orbit
+
+Execution uses one long-lived dedicated processing thread. Capture occurs
+on the UI thread, which retains source document and secondary image identity
+through the queued execution. Only one request can be outstanding (including
+an unconsumed completion). AfterIdle consumes results or failures on the
+window thread. The original source is read-only; closing either source tab
+while computing is allowed, and the captured request owns the references
+until completion. New results are selected regardless of intermediate tab
+selection. Parameter editing and window movement/resizing remain available.
+Open and Apply are disabled during a whole-window confirmation.
+
+By default computations are serial; `--workers N` (1–64, 1 is serial)
+initializes a Lightning batch on the processing thread, not the window
+thread. Existing Fill-based transformations, Smooth, weighted and blend
+operations slice independent rows; the Sobel convolution remains serial.
+No percentage or cancel claim is made. Current Lightning worker delegates
+must not throw (the infrastructure does not marshal worker exceptions);
+regular processing-thread exceptions are returned to the UI. The batch
+and worker are joined at shutdown. No general speedup is promised.
+
+Ion Orbit is a 33×33 cyan/violet animated cursor with a fixed central hotspot,
+a reused pixel buffer and 24 Hz tick cadence. It is the root fallback while
+busy, so interactive controls retain their normal hand/text cursors.
+Crystal's activation/deactivation handles exit, reentry and shutdown.
+A persistent PROCESSING status remains in the title area regardless of pointer
+position or tab switching.
 
 ## Linux and Windows smoke procedure
 
@@ -107,14 +145,24 @@ portrait images, JPEG and a PNG with translucent colored pixels.
    change, Keep leaves the result available, and Discard removes only the
    named result. Try closing a selected result with Ctrl+W, then discard.
    Resize narrow and wide with each editor and while discard is pending.
-8. Close all tabs, verify the empty viewport and disabled Save PNG, then
+8. Capture a second image with **Use active tab**, switch to the source,
+   test Amount 0, .5 and 1; try identical or differently sized documents.
+   While a larger operation runs, resize, switch tabs/edit parameters,
+   close the source or second tab, and verify the result retains the
+   captured input and parameter values. Check Orbit over the neutral/image
+   area and normal control cursors, leave/reenter, and note persistent status.
+9. Close the window with generated results: Keep must preserve them;
+   Discard must close. Repeat during an expensive operation, Keep during
+   waiting to accept the result, or Discard and wait for clean shutdown.
+   Test repeated window-manager close requests and a clean/no-document close.
+10. Close all tabs, verify the empty viewport and disabled Save PNG, then
    reopen an image. Open and close a few times; verify prompt application shutdown, no remaining
    process, and no locked input or output files. Launch with an image argument
    from an unrelated working directory as well. Repeat operations with
    `--workers 4` and confirm identical outputs and prompt process shutdown.
 
 The application uses path text fields rather than a platform-specific file
-picker. Operations are synchronous; large files may briefly block interaction.
+picker. Image import/export are synchronous; large files may briefly block interaction.
 Only PNG export is implemented; image orientation/animation, profile editing and
 lossless high-bit-depth import/export are future work. The UI uses existing
 CrystalPanelWindow, CrystalLayoutHost, CrystalButton and CrystalTextEditor;
