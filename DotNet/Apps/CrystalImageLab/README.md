@@ -167,7 +167,8 @@ Only PNG export is implemented; image orientation/animation, profile editing and
 lossless high-bit-depth import/export are future work. The UI uses existing
 CrystalPanelWindow, CrystalLayoutHost, CrystalButton and CrystalTextEditor;
 appearance is localized in Ion.cs. This milestone does not introduce
-custom frames, animated cursors, new generalized controls or a theming system.
+custom frames, generalized controls or a theming system; Ion Orbit is the
+application's initial animated cursor.
 
 See the [image processing inventory](../../../docs/CrystalImageLab-Inventory.md)
 for the reuse audit and known legacy filter semantics.
