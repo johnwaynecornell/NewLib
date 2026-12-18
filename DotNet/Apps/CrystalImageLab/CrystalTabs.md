@@ -78,8 +78,9 @@ ImageDocument owns its managed FEisel, source/export paths, dirty flag and
 document-owned viewport state (fit-relative zoom and pan). Header and viewport
 acquisitions borrow the document; no native image or pixel lease is retained
 between draws. Export never clears dirty state because PNG is not a faithful
-float checkpoint. Closing dirty documents currently refuses rather than silently
-discarding work; no editing commands yet set this flag. No zoom/pan gestures
+float checkpoint. Generated results are marked modified; closing a dirty tab asks for an
+explicit Discard or Keep in the application footer. No document logic is added
+to CrystalTabs. The panel negotiates whole-window shutdown and waits responsively for any processing. No zoom/pan gestures
 are exposed yet.
 
 ICrystalStatePersist was considered: placement and scroll offset are accessible,

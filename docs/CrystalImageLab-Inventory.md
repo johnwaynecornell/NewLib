@@ -106,3 +106,34 @@ These gaps merit focused work, not a broad modernization. The companion
 CrystalImageLab.Tests suite characterizes Fill/Clear, Sobel, sampling, smoothing,
 non-square bridge layout, raw float precision/lease release, alpha rendering,
 PNG export and layout negotiation.
+
+## Operations pilot (December 2026)
+
+The app now exposes Invert (Fill with rgba_f.Invert to avoid legacy Clear
+blending), GreyScale, Smooth (radius 0–16), signed Sobel directions or
+SobelCombine (restore alpha to 1 via Fill), and a normalized positive
+3×3 weighted kernel with adjustable center weight via the oriented
+Filter<rgba_f> target API and identity orientation. These are application
+policies; the underlying library contracts have not changed. All five
+allocate independent outputs and retain unrestricted RGB. Smoothing and
+weighted filtering average straight RGBA, not premultiplied or linear-light
+samples. Interpolation requiring a second document is deferred until document
+selection is needed as a parameter type.
+
+The app offers opt-in Lightning Batch row slicing (`--workers N`); serial
+remains the default. Automated parity checks compare the five operations
+on non-square floating-point samples with three workers. The batch is
+owned by the window thread and joined at shutdown. Current worker exceptions
+are not marshaled to the caller, and nested batches remain unsupported;
+the pilot delegates only validated, independent row work. No claims about
+speedup or Smooth2 equivalence are made.
+
+Responsive operations follow-up: Interpolate uses FEisel.Interpolate with
+matching dimensions and distinct source identities, straight-channel RGBA
+including alpha, and independent output. The UI captures a second document
+via the active-tab adapter; execution retains the reference even if a tab
+is closed. Optional Lightning slices now belong to the dedicated processing
+thread. UI reads and scoped pixel leases remain on the UI thread; computation
+reads immutable source arrays and writes distinct output arrays. The app
+does not yet support cancellation or arbitrary reference-valued parameter
+deep snapshots. Weighted kernels remain fixed 3×3 with a center weight.

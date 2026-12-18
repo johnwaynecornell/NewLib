@@ -4,6 +4,7 @@ using CrystalCatalystLibrary.net;
 using CrystalLayout;
 using CrystalSkia.net;
 using CrystalImageLab.Tabs;
+using CrystalImageLab.Operations;
 using SkiaSharp;
 
 namespace CrystalImageLab;
@@ -12,8 +13,18 @@ internal sealed class ImagePanel : ICrystalPanel
 {
     private readonly AnsiSkiaRenderer renderer = new() { FontFamily = Ion.Family, FontSize = 15 };
     private readonly CrystalTextEditor input, output;
-    private readonly CrystalText openLabel, saveLabel;
-    private readonly CrystalButton open, save;
+    private readonly CrystalText openLabel, saveLabel, discardLabel, keepLabel;
+    private readonly CrystalButton open, save, discard, keep;
+    internal OperationInspector Inspector { get; }
+    private DocumentTab? pendingDiscard;
+    private readonly ProcessingWorker processing;
+    private readonly IonOrbit orbit = new();
+    private readonly Action? requestClose;
+    private bool closePrompt, closeAuthorized;
+    private string? processingLabel;
+    internal bool IsProcessing => processing.IsBusy;
+    internal bool ClosePrompt => closePrompt;
+    internal ImageDocument? PendingDiscard => pendingDiscard?.Document;
     private readonly LayoutParticipant header, inputLayout, outputLayout, footer;
     private RectangleF headerArea, footerArea;
     private readonly CrystalTabSource documents = new();
@@ -24,8 +35,9 @@ internal sealed class ImagePanel : ICrystalPanel
     private string status = "Enter or paste an image path, then choose Open.";
     private bool failure, disposed;
 
-    public ImagePanel(CrystalPanelServices services, string? initialPath)
+    public ImagePanel(CrystalPanelServices services, string? initialPath, int workers = 0)
     {
+        requestClose = services.RequestClose;
         input = CreateEditor(services);
         output = CreateEditor(services);
         openLabel = new("Open", renderer);
@@ -33,6 +45,18 @@ internal sealed class ImagePanel : ICrystalPanel
         open = CreateButton(openLabel, Open);
         save = CreateButton(saveLabel, Save);
         save.Enabled = false;
+        discardLabel = new("Discard", renderer);
+        keepLabel = new("Keep", renderer);
+        discard = CreateButton(discardLabel, () => { if (closePrompt) ConfirmClose(); else ConfirmDiscard(); });
+        discard.Style = Ion.Button with { Border = Ion.Amber, Font = Ion.Button.Font with { Foreground = Ion.Amber } };
+        keep = CreateButton(keepLabel, () => { if (closePrompt) KeepOpen(); else CancelDiscard(); });
+        Inspector = new(renderer, () => CreateEditor(services), () => ApplySelectedOperation(), () => RedrawRequested?.Invoke(),
+            (operation, parameter) => (operation.Id, parameter.Id) switch
+            {
+                ("smooth", "radius") => ParameterEditorKind.IntegerStepper,
+                ("interpolate", "secondary") => ParameterEditorKind.ActiveDocument,
+                _ => null
+            });
         header = Fill("Title", r => headerArea = r);
         inputLayout = Fill("Input path", r => input.Bounds = r);
         outputLayout = Fill("Output path", r => output.Bounds = r);
@@ -50,9 +74,13 @@ internal sealed class ImagePanel : ICrystalPanel
         Host.Bind(outputLayout, output.OnDraw, output, output);
         Host.Bind(open);
         Host.Bind(save);
+        Host.Bind(Inspector.Host);
         Host.Bind(tabs.Host);
+        Host.Bind(discard);
+        Host.Bind(keep);
         Host.Bind(footer, DrawFooter);
 
+        processing = new(workers);
         if (initialPath is not null)
         {
             input.Text = initialPath;
@@ -106,17 +134,27 @@ internal sealed class ImagePanel : ICrystalPanel
         float headerHeight = Math.Min(48, size.Height / 5);
         float rowHeight = Math.Min(38, size.Height / 6);
         float footerHeight = Math.Min(62, size.Height / 5);
-        float bodyHeight = Math.Max(0, size.Height - headerHeight - 2 * rowHeight - footerHeight);
+        float inspectorHeight = Math.Min(164, size.Height / 4);
+        float bodyHeight = Math.Max(0, size.Height - headerHeight - 2 * rowHeight - footerHeight - inspectorHeight);
         float y = 0;
         Add(header, 0, y, size.Width, headerHeight);
         y += headerHeight;
         Row(inputLayout, open.Layout);
         Row(outputLayout, save.Layout);
+        Add(Inspector.Host.Layout, 0, y, size.Width, inspectorHeight);
+        y += inspectorHeight;
         // Always arrange the tab host, including a zero-size body, so offscreen headers withdraw.
         if (tabs.Host.Layout.Suggest((size.Width, bodyHeight)).FirstOrDefault() is { } tabPlan)
             slots.Add(new(tabPlan, (0, y)));
         y += bodyHeight;
-        Add(footer, 0, y, size.Width, footerHeight);
+        if (pendingDiscard is not null || closePrompt)
+        {
+            float buttonWidth = Math.Min(95, size.Width / 4);
+            Add(footer, 0, y, size.Width - 2 * buttonWidth, footerHeight);
+            Add(discard.Layout, size.Width - 2 * buttonWidth, y, buttonWidth, footerHeight);
+            Add(keep.Layout, size.Width - buttonWidth, y, buttonWidth, footerHeight);
+        }
+        else Add(footer, 0, y, size.Width, footerHeight);
         yield return new(owner, size, "CrystalImageLab", orientation, slots);
 
         void Row(ILayoutParticipant field, ILayoutParticipant button)
@@ -147,12 +185,11 @@ internal sealed class ImagePanel : ICrystalPanel
 
     internal bool OpenPath(string path)
     {
+        if (closePrompt) return false;
         try
         {
             var document = ImageDocument.Open(Path.GetFullPath(path));
-            var tab = new DocumentTab(document, renderer, t => tabs.Select(t), CloseTab);
-            documents.Add(tab);
-            tabs.Select(tab);
+            AddDocument(document);
             ShowStatus("Opened image. Edit the output path to export an 8-bit PNG.");
             return true;
         }
@@ -163,6 +200,106 @@ internal sealed class ImagePanel : ICrystalPanel
         }
     }
 
+    private void AddDocument(ImageDocument document)
+    {
+        CancelDiscard();
+        var tab = new DocumentTab(document, renderer, t => tabs.Select(t), CloseTab);
+        documents.Add(tab);
+        tabs.Select(tab);
+    }
+
+    internal bool ApplySelectedOperation()
+    {
+        if (closePrompt || processing.IsBusy || SelectedDocument is not { } source) return false;
+        if (Inspector.ValidationError is { } error) { Report(error, true); return false; }
+        try
+        {
+            var operation = Inspector.Selected;
+            var execution = operation.Capture();
+            if (!processing.TrySubmit(new(source, operation.Id, execution))) return false;
+            processingLabel = execution.Title + " on " + source.Title;
+            Host.Cursor = orbit.Provider;
+            UpdateInspector();
+            ShowStatus("Processing " + processingLabel + "…");
+            return true;
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or ArithmeticException or IOException)
+        {
+            Report("Operation failed: " + ex.Message, true);
+            return false;
+        }
+    }
+
+    public void AfterIdle()
+    {
+        if (disposed || !processing.TryTake(out var completion)) return;
+        processingLabel = null;
+        Host.Cursor = null;
+        if (closeAuthorized)
+        {
+            // Explicit authorization includes the in-flight result. No cancellation implied.
+            keep.Enabled = false;
+            UpdateInspector();
+            requestClose?.Invoke();
+            return;
+        }
+        var done = completion!;
+        if (done.Error is { } error) Report("Operation failed: " + error.Message, true);
+        else
+        {
+            try
+            {
+                var document = ImageDocument.Generated(done.Image!, done.Request.Source, done.Request.Execution.Title, done.Request.OperationId);
+                AddDocument(document);
+                ShowStatus("Generated " + document.Title + ". Source unchanged.");
+            }
+            catch (Exception creationError) { Report("Could not create result document: " + creationError.Message, true); }
+        }
+        UpdateInspector();
+    }
+
+    private void UpdateInspector()
+    {
+        Inspector.SetContext(SelectedDocument, processing.IsBusy || closePrompt);
+        open.Enabled = !closePrompt;
+    }
+
+    public bool OnCloseRequested()
+    {
+        if (disposed) return true;
+        if (closeAuthorized) return !processing.IsBusy;
+        if (!processing.IsBusy && !Documents.Any(d => d.IsModified)) return true;
+        if (!closePrompt)
+        {
+            CancelDiscard();
+            closePrompt = true;
+            Host.InvalidateLayout();
+            UpdateInspector();
+            Report("Close ImageLab and discard unsaved floating-point documents?", true);
+        }
+        return false;
+    }
+
+    internal void ConfirmClose()
+    {
+        if (!closePrompt || closeAuthorized) return;
+        closeAuthorized = true;
+        discard.Enabled = false;
+        if (processing.IsBusy)
+            Report("Waiting for computation to finish before closing. Keep to stay open.", true);
+        else { keep.Enabled = false; requestClose?.Invoke(); }
+    }
+
+    internal void KeepOpen()
+    {
+        if (closeAuthorized && !processing.IsBusy) return;
+        closePrompt = closeAuthorized = false;
+        discard.Enabled = true;
+        Host.InvalidateLayout();
+        UpdateInspector();
+        ShowStatus("Kept all documents.");
+    }
+
     internal void SelectDocument(ImageDocument document) =>
         tabs.Select(documents.Items.Cast<DocumentTab>().Single(t => ReferenceEquals(t.Document, document)));
 
@@ -171,21 +308,48 @@ internal sealed class ImagePanel : ICrystalPanel
 
     private void CloseTab(DocumentTab tab)
     {
+        if (closePrompt) return;
         if (tab.Document.IsModified)
         {
-            Report("Document has modifications. Closing modified documents is not yet supported.", true);
+            pendingDiscard = tab;
+            Host.InvalidateLayout();
+            Report("Discard unsaved floating-point document?", true);
             return;
         }
+        RemoveTab(tab);
+    }
+
+    internal void ConfirmDiscard()
+    {
+        if (pendingDiscard is not { } tab) return;
+        CancelDiscard();
+        RemoveTab(tab);
+    }
+
+    internal void CancelDiscard()
+    {
+        if (pendingDiscard is null) return;
+        pendingDiscard = null;
+        Host.InvalidateLayout();
+        ShowStatus("Kept document.");
+    }
+
+    private void RemoveTab(DocumentTab tab)
+    {
+        if (ReferenceEquals(tab, pendingDiscard)) CancelDiscard();
+        Inspector.DocumentClosed(tab.Document);
         documents.Remove(tab);
         ShowStatus(SelectedDocument is null ? "No documents. Open an image to begin." : "Closed " + tab.Document.Title);
     }
 
     private void SelectedChanged()
     {
+        CancelDiscard();
         if (previousDocument is { } old) old.ExportPath = output.Text;
         previousDocument = SelectedDocument;
         output.Text = previousDocument?.ExportPath ?? "";
         save.Enabled = previousDocument is not null;
+        UpdateInspector();
         ShowStatus(previousDocument is null ? "Open an image to begin." : "Selected " + previousDocument.Title);
     }
 
@@ -221,7 +385,7 @@ internal sealed class ImagePanel : ICrystalPanel
     private void DrawHeader(SKCanvas canvas)
     {
         DrawText(canvas, headerArea, "CrystalImageLab", 24, Ion.Cyan, 27);
-        DrawText(canvas, headerArea, "ION  /  Floating-point image workspace", 12, Ion.Secondary, 44);
+        DrawText(canvas, headerArea, processingLabel is null ? "ION  /  Floating-point image workspace" : "PROCESSING  /  " + processingLabel, 12, processingLabel is null ? Ion.Secondary : Ion.Cyan, 44);
     }
 
     private void DrawFooter(SKCanvas canvas)
@@ -229,8 +393,21 @@ internal sealed class ImagePanel : ICrystalPanel
         var document = SelectedDocument;
         string info = document is null ? "No image loaded" :
             $"{document.Title}  |  {document.Image.Width} × {document.Image.Height}  |  {document.Image.PixelFormat}  |  straight alpha";
-        DrawText(canvas, footerArea, info, 14, document?.IsModified == true ? Ion.Amber : Ion.Violet, 21);
-        DrawText(canvas, footerArea, status, 13, failure ? Ion.Amber : Ion.Secondary, 43);
+        if (closePrompt)
+        {
+            DrawText(canvas, footerArea, closeAuthorized ? "Waiting for processing before closing…" : "Discard all unsaved documents and close?", 14, Ion.Amber, 21);
+            DrawText(canvas, footerArea, "Keep preserves documents; PNG is not a float checkpoint.", 13, Ion.Amber, 43);
+        }
+        else if (pendingDiscard is { } pending)
+        {
+            DrawText(canvas, footerArea, "Discard: " + pending.Document.Title, 14, Ion.Amber, 21);
+            DrawText(canvas, footerArea, "PNG export is not a float checkpoint. Confirm discard or keep.", 13, Ion.Amber, 43);
+        }
+        else
+        {
+            DrawText(canvas, footerArea, info, 14, document?.IsModified == true ? Ion.Amber : Ion.Violet, 21);
+            DrawText(canvas, footerArea, status, 13, failure ? Ion.Amber : Ion.Secondary, 43);
+        }
     }
 
     private void DrawText(SKCanvas canvas, RectangleF area, string value, float size, SKColor color, float baseline)
@@ -248,6 +425,7 @@ internal sealed class ImagePanel : ICrystalPanel
     public bool Handle(CrystalPanelKey key)
     {
         if (key.OtherModifiers) return false;
+        if (key.Key == KeyCode.Escape && closePrompt) { KeepOpen(); return true; }
         if (key.Control)
         {
             if (key.Key == KeyCode.Tab) return tabs.SelectRelative(key.Shift ? -1 : 1);
@@ -268,14 +446,22 @@ internal sealed class ImagePanel : ICrystalPanel
             return false;
         if (input.IsFocused) { input.TextInput(rune.ToString()); return true; }
         if (output.IsFocused) { output.TextInput(rune.ToString()); return true; }
-        return false;
+        return Inspector.TextInput(rune.ToString());
     }
 
     public void Dispose()
     {
         if (disposed) return;
         disposed = true;
+        processing.Dispose();
         Host.Dispose();
+        orbit.Dispose();
+        Inspector.Dispose();
+        discard.Dispose();
+        keep.Dispose();
+        discardLabel.Dispose();
+        keepLabel.Dispose();
+        pendingDiscard = null;
         tabs.SelectionChanged -= SelectedChanged;
         tabs.Dispose();
         documents.Clear();
