@@ -71,13 +71,22 @@ ImageLab chooses a narrow application policy instead:
 
 - sRGB-encoded straight-alpha `FEisel` working samples. Request sRGB from Skia
   on decode. Untagged inputs are interpreted as sRGB; no linear-light
-  processing, explicit HDR/color-profile editing, or EXIF orientation policy.
+  processing or explicit HDR/color-profile editing.
 - SkCodec direct RgbaF32 PNG decode returned InvalidConversion in the focused
   experiment. Decode to 16-bit normalized RGBA, half-float or 8-bit according
   to codec support, then use Skia pixel conversion into the FEisel's borrowed
   PixData pointer. Import precision is limited by the selected codec and
   intermediate representation; there is no guarantee of lossless high-bit
-  depth import. Only one decoded intermediate is retained during conversion.
+  depth import. Only one decoded Skia intermediate is retained during conversion.
+- `SKCodec.EncodedOrigin` exposes raster orientation when supported by the
+  format/codec. `WorkingImage.NormalizeOrientation` copies decoded `rgba_f`
+  values by exact integer coordinates for all eight EXIF orientations (5–8
+  swap axes); identity/unknown origin returns the original FEisel. The decoded
+  bitmap and pixel lease are released before rearrangement. Nonidentity cases
+  temporarily allocate a second FEisel, without conversion, interpolation or
+  alpha blending. Display, dimensions, operations and export consume the same
+  normalized raster. The generic `PixDataEisel.LoadFromFile<T>` policy is
+  unchanged.
 - Synchronous CPU display borrows the straight-alpha RgbaF32 bitmap, without
   constructing a second persistent image. Final Crystal frame is 8-bit and
   thus cannot display unrestricted float range.
@@ -86,7 +95,8 @@ ImageLab chooses a narrow application policy instead:
   success and publishes the destination from a sibling temporary file only
   if the output path is unused. Existing files are never overwritten.
   Working FEisel is not changed. No claim of preserving ICC metadata,
-  EXIF, animation, or HDR in an 8-bit PNG.
+  EXIF metadata, animation, or HDR in an 8-bit PNG. Orientation is baked into
+  the raster, not carried as metadata.
 
 ## Recommended follow-ups
 
@@ -99,13 +109,14 @@ ImageLab chooses a narrow application policy instead:
 3. Establish a cancellable processing/preview ownership model only when
    expensive operations or multiple documents demand it. Measure batch
    scheduling and Smooth2 equivalence.
-4. Expand import/export fidelity (orientation, profiles, actual high-bit-depth
+4. Expand import/export fidelity (profiles, actual high-bit-depth
    formats), visual range mapping, tabs and parameter editing when needed.
 
 These gaps merit focused work, not a broad modernization. The companion
 CrystalImageLab.Tests suite characterizes Fill/Clear, Sobel, sampling, smoothing,
 non-square bridge layout, raw float precision/lease release, alpha rendering,
-PNG export and layout negotiation.
+PNG export, all eight EXIF orientations on a lossless non-square RGBA WebP,
+a JPEG EXIF rotation, exact float orientation rearrangement and layout negotiation.
 
 ## Operations pilot (December 2026)
 
