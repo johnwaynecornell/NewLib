@@ -20,6 +20,14 @@ internal sealed class OperationInspector : IDisposable
     private readonly List<(CrystalText Text, CrystalButton Button)> buttons = [];
     private readonly Dictionary<ImageOperation, ParameterEditor[]> editors = [];
     private readonly CrystalButton[] selectors;
+    private readonly List<(LinkedParameterPair Pair, CrystalImage Glyph, CrystalButton Button)> links = [];
+    private ICrystalOperationPreview? preview;
+    private string? linkError;
+    internal CrossWavePreview? CurrentPreview => preview as CrossWavePreview;
+    internal bool HasPreview => preview is not null;
+    internal bool IsLinked(string id) => LinkFor(editors[Selected].Single(e => e.Parameter.Id == id).Parameter)?.Pair.IsLinked == true;
+    internal void ToggleLink(string id) => ToggleLink(LinkFor(editors[Selected].Single(e => e.Parameter.Id == id).Parameter)!.Value.Pair);
+    internal int VisibleParameterCount => VisibleEditors().Count();
     private readonly CrystalButton reset, apply;
     private readonly LayoutParticipant details;
     private RectangleF detailBounds;
@@ -28,7 +36,7 @@ internal sealed class OperationInspector : IDisposable
     internal ImageOperation Selected { get; private set; }
     internal IReadOnlyList<ImageOperation> Operations => operations;
     internal CrystalLayoutHost Host { get; }
-    internal string? ValidationError => editors[Selected].Select(e => e.Error).FirstOrDefault(e => e is not null)
+    internal string? ValidationError => VisibleEditors().Select(e => e.Error).FirstOrDefault(e => e is not null)
         ?? (Selected is InterpolateOperation interpolate ? interpolate.CheckSource(activeDocument) : null);
     internal string? EditorText(string id) => editors[Selected].Single(e => e.Parameter.Id == id).Field?.Text;
     internal ParameterEditorKind EditorKind(string id) => editors[Selected].Single(e => e.Parameter.Id == id).Kind;
@@ -45,11 +53,20 @@ internal sealed class OperationInspector : IDisposable
         selectors = operations.Select(op => Button(op.Name, () => Select(op))).ToArray();
         details = Fill("Operation description", bounds => detailBounds = bounds);
         Host.Bind(details, DrawDetails);
+        var cross = operations.OfType<CrossWaveOperation>().Single();
+        AddLink("Amplitude", cross.AmplitudeX, cross.AmplitudeY);
+        AddLink("Period", cross.PeriodX, cross.PeriodY);
         foreach (var operation in operations)
             editors.Add(operation, operation.Parameters.Select(p => new ParameterEditor(this, p, createEditor,
                 presentationOverride?.Invoke(operation, p) ?? DefaultKind(p))).ToArray());
         reset = Button("Defaults", Reset);
         apply = Button("Apply →", applyOperation);
+        foreach (var (pair, _, _) in links)
+        {
+            pair.SetLinked(true);
+            pair.LinkChanged += () => LinkChanged(pair);
+        }
+        // Initial glyphs already represent the linked state.
         Update();
     }
 
@@ -57,7 +74,15 @@ internal sealed class OperationInspector : IDisposable
     {
         if (!editors.ContainsKey(operation)) throw new ArgumentException("Unknown operation.");
         if (ReferenceEquals(Selected, operation)) return;
+        WithdrawPreview();
         Selected = operation;
+        linkError = null;
+        if (operation is CrossWaveOperation wave)
+        {
+            preview = new CrossWavePreview(wave);
+            preview.SetAspect(DocumentAspect);
+            Host.Bind(preview.Layout, preview.Draw, null, preview);
+        }
         Update();
         Host.InvalidateLayout();
     }
@@ -71,6 +96,7 @@ internal sealed class OperationInspector : IDisposable
     {
         activeDocument = document;
         blocked = busy;
+        preview?.SetAspect(DocumentAspect);
         Update();
     }
 
@@ -82,7 +108,9 @@ internal sealed class OperationInspector : IDisposable
 
     internal void Reset()
     {
-        foreach (var editor in editors[Selected]) editor.Reset();
+        linkError = null;
+        foreach (var editor in VisibleEditors().ToArray()) editor.Reset();
+        foreach (var editor in editors[Selected].Except(VisibleEditors())) editor.Synchronize();
         Update();
     }
 
@@ -90,10 +118,66 @@ internal sealed class OperationInspector : IDisposable
     internal void ChooseNext(string id) => editors[Selected].Single(e => e.Parameter.Id == id).ChooseNext();
     internal bool TextInput(string value)
     {
-        var editor = editors[Selected].FirstOrDefault(e => e.Field?.IsFocused == true);
+        var editor = VisibleEditors().FirstOrDefault(e => e.Field?.IsFocused == true);
         if (editor?.Field is not { } field) return false;
         field.TextInput(value);
         return true;
+    }
+
+    private float DocumentAspect => activeDocument is { } d ? (float)d.Image.Width / d.Image.Height : 1;
+
+    private (LinkedParameterPair Pair, CrystalImage Glyph, CrystalButton Button)? LinkFor(IParameter parameter)
+    {
+        foreach (var link in links)
+            if (ReferenceEquals(parameter, link.Pair.First) || ReferenceEquals(parameter, link.Pair.Second)) return link;
+        return null;
+    }
+
+    private IEnumerable<ParameterEditor> VisibleEditors() => editors[Selected].Where(e =>
+    {
+        var pair = LinkFor(e.Parameter)?.Pair;
+        return pair is null || !pair.IsLinked || !ReferenceEquals(e.Parameter, pair.Second);
+    });
+
+    private void AddLink(string name, IParameter first, IParameter second)
+    {
+        var pair = new LinkedParameterPair(name, first, second);
+        var glyph = new CrystalImage(IonLockGlyph.Create(true), ownsImage: true);
+        var button = new CrystalButton(image: glyph)
+        {
+            Style = Ion.Button with { Padding = new SizeF(2, 2) },
+            Cursor = new StandardCrystalCursor(CrystalCursor.Hand)
+        };
+        button.Activated += _ => ToggleLink(pair);
+        Host.Bind(button);
+        links.Add((pair, glyph, button));
+    }
+
+    private void ToggleLink(LinkedParameterPair pair)
+    {
+        linkError = null;
+        try { pair.SetLinked(!pair.IsLinked); }
+        catch (Exception error) { linkError = error.Message; }
+        Update();
+    }
+
+    private void LinkChanged(LinkedParameterPair pair)
+    {
+        var link = links.Single(l => ReferenceEquals(l.Pair, pair));
+        link.Glyph.Image = IonLockGlyph.Create(pair.IsLinked);
+        foreach (var editor in editors.Values.SelectMany(e => e))
+            if (ReferenceEquals(editor.Parameter, pair.First) || ReferenceEquals(editor.Parameter, pair.Second))
+                editor.Synchronize();
+        Host.InvalidateLayout();
+        Update();
+    }
+
+    private void WithdrawPreview()
+    {
+        if (preview is null) return;
+        Host.Unbind(preview.Layout);
+        preview.Dispose();
+        preview = null;
     }
 
     private void Update()
@@ -125,24 +209,45 @@ internal sealed class OperationInspector : IDisposable
     {
         var slots = new List<LayoutSlot>();
         float w = size.Width, h = size.Height;
-        var current = editors[Selected];
-        float row = Math.Min(32, h / (3 + Math.Max(1, current.Length)));
+        var current = VisibleEditors().ToArray();
+        int columns = w >= 670 ? selectors.Length : 4;
+        int selectorRows = (selectors.Length + columns - 1) / columns;
+        bool sidePreview = preview is not null && w >= 700;
+        float previewHeight = preview is not null && !sidePreview ? Math.Min(110, h * (current.Length > 6 ? .20f : .28f)) : 0;
+        float row = Math.Min(30, Math.Max(0, h - previewHeight) /
+            (selectorRows + 2 + Math.Max(1, current.Length)));
         float y = 0;
         for (int i = 0; i < selectors.Length; i++)
-            Add(selectors[i].Layout, i * w / selectors.Length, y, w / selectors.Length - 2, row);
-        y += row;
+        {
+            int line = i / columns;
+            int count = Math.Min(columns, selectors.Length - line * columns);
+            Add(selectors[i].Layout, (i % columns) * w / count, line * row, w / count - 2, row);
+        }
+        y += row * selectorRows;
         Add(details, 4, y, w - 8, row);
         y += row;
+        float contentTop = y;
+        float controlsWidth = sidePreview ? w * .60f : w;
         foreach (var editor in current)
         {
-            float labelWidth = w * .56f;
+            var link = LinkFor(editor.Parameter);
+            bool showToggle = link is { } l && ReferenceEquals(editor.Parameter, l.Pair.First);
+            float toggleWidth = showToggle ? Math.Min(32, controlsWidth / 7) : 0;
+            float labelWidth = controlsWidth * .53f;
             Add(editor.Label, 4, y, labelWidth - 4, row);
-            Add(editor.Layout, labelWidth, y, w - labelWidth - 4, row);
+            Add(editor.Layout, labelWidth, y, controlsWidth - labelWidth - toggleWidth - 4, row);
+            if (showToggle) Add(link!.Value.Button.Layout, controlsWidth - toggleWidth, y, toggleWidth, row);
             y += row;
         }
         if (current.Length == 0) y += row;
-        Add(reset.Layout, 4, y, Math.Min(140, w / 2 - 4), row);
-        Add(apply.Layout, Math.Max(w / 2, w - 150), y, Math.Min(150, w / 2), row);
+        Add(reset.Layout, 4, y, Math.Min(140, controlsWidth / 2 - 4), row);
+        Add(apply.Layout, Math.Max(controlsWidth / 2, controlsWidth - 150), y, Math.Min(150, controlsWidth / 2), row);
+        y += row;
+        if (preview is not null)
+        {
+            if (sidePreview) Add(preview.Layout, controlsWidth + 4, contentTop, w - controlsWidth - 8, h - contentTop);
+            else Add(preview.Layout, 4, y, w - 8, h - y);
+        }
         yield return new(owner, size, "Operation inspector", orientation, slots);
 
         void Add(ILayoutParticipant layout, float x, float top, float width, float height)
@@ -160,8 +265,8 @@ internal sealed class OperationInspector : IDisposable
 
     private void DrawDetails(SKCanvas canvas)
     {
-        string text = ValidationError ?? Selected.Description;
-        DrawText(canvas, detailBounds, text, ValidationError is null ? Ion.Violet : Ion.Amber);
+        string? error = ValidationError ?? linkError;
+        DrawText(canvas, detailBounds, error ?? Selected.Description, error is null ? Ion.Violet : Ion.Amber);
     }
 
     private void DrawText(SKCanvas canvas, RectangleF area, string text, SKColor color)
@@ -170,13 +275,15 @@ internal sealed class OperationInspector : IDisposable
         using var restore = new SKAutoCanvasRestore(canvas, true);
         canvas.ClipRect(new SKRect(area.Left, area.Top, area.Right, area.Bottom));
         using var paint = new SKPaint { IsAntialias = true, Color = color };
-        using var font = new SKFont(renderer.GetTypeface(Ion.Family), 13);
-        canvas.DrawText(text, area.Left + 3, area.Top + Math.Min(19, area.Height), font, paint);
+        using var font = new SKFont(renderer.GetTypeface(Ion.Family), Math.Min(area.Width < 220 ? 11 : 13, area.Height * .75f));
+        canvas.DrawText(text, area.Left + 3, area.Top + (area.Height + font.Size) * .5f - 1, font, paint);
     }
 
     public void Dispose()
     {
+        WithdrawPreview();
         Host.Dispose();
+        foreach (var (pair, glyph, button) in links) { pair.Dispose(); button.Dispose(); glyph.Dispose(); }
         foreach (var editor in editors.Values.SelectMany(x => x)) editor.Dispose();
         foreach (var (text, button) in buttons) { button.Dispose(); text.Dispose(); }
     }
@@ -216,6 +323,7 @@ internal sealed class OperationInspector : IDisposable
             else
             {
                 Field = createEditor();
+                Field.Padding = new SizeF(5, 1);
                 Field.IsReadOnly = parameter.IsReadOnly;
                 var fieldLayout = Fill("Parameter value", r => Field.Bounds = r);
                 inspector.Host.Bind(fieldLayout, Field.OnDraw, Field, Field);
@@ -251,8 +359,11 @@ internal sealed class OperationInspector : IDisposable
 
         private void DrawLabel(SKCanvas canvas)
         {
-            string label = Parameter.Meta.Name;
-            if (Parameter.Meta.Units is { } units) label += " (" + units + ")";
+            var pair = inspector.LinkFor(Parameter)?.Pair;
+            bool linked = pair?.IsLinked == true;
+            string label = linked ? pair!.Name + " X/Y" : Parameter.Meta.Name;
+            if (linked) label += " (relative)";
+            else if (Parameter.Meta.Units is { } units) label += " (" + units + ")";
             if (Parameter.Meta.Range is { } range) label += $"  [{Format(range.Minimum)}–{Format(range.Maximum)}]";
             if (Kind == ParameterEditorKind.ActiveDocument)
                 label += ": " + (Parameter.UntypedValue as ImageDocument)?.Title.Replace('\n', ' ').Replace('\r', ' ');
@@ -289,13 +400,16 @@ internal sealed class OperationInspector : IDisposable
 
         private void Commit(object? value, bool preserveDraft = false)
         {
-            Error = Parameter.Validate(value);
+            inspector.linkError = null;
+            var pair = inspector.LinkFor(Parameter)?.Pair;
+            Error = pair?.IsLinked == true ? pair.Validate(value) : Parameter.Validate(value);
             if (Error is null)
             {
                 updating = true;
                 try
                 {
-                    Parameter.UntypedValue = value;
+                    if (pair?.IsLinked == true) pair.Set(value);
+                    else Parameter.UntypedValue = value;
                     object? actual = Parameter.UntypedValue;
                     if (!preserveDraft || !Equals(actual, value)) Synchronize();
                 }
@@ -313,7 +427,7 @@ internal sealed class OperationInspector : IDisposable
             inspector.Update();
         }
 
-        private void Synchronize()
+        internal void Synchronize()
         {
             bool earlier = updating;
             updating = true;
@@ -359,8 +473,8 @@ internal sealed class OperationInspector : IDisposable
 
         internal void Reset()
         {
-            try { Parameter.Reset(); Synchronize(); }
-            catch (Exception error) { Error = error.Message; }
+            Commit(Parameter.Meta.DefaultValue);
+            if (Error is null) Synchronize();
         }
 
         public void Dispose()

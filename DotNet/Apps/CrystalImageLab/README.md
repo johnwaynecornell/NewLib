@@ -54,6 +54,7 @@ original orientation metadata. Codec and export precision limits still apply.
 | Sobel | Combined, Horizontal, Vertical | Existing signed directional gradients or magnitude; alpha set to 1. |
 | Weighted | Center weight, 1–32 | Normalized positive 3×3 kernel; neighboring weights 1, clipped edges, all channels. |
 | Interpolate | Second document, amount 0–1 | Existing straight-channel RGBA interpolation, equal dimensions required. |
+| CrossWave | Amplitude, period, phase per axis, boundary and interpolation | Direct destination-to-source sinusoidal sampling; independent result, same dimensions. |
 
 Select an operation, edit its parameter (if any), select Defaults to reset
 or Apply to create a new tab. Numeric input uses decimal point/invariant
@@ -84,6 +85,36 @@ result. Keep can revoke the decision while waiting; once completion is
 consumed and a close is posted, the decision is final. Repeated requests
 do not recursively close. Forced Dispose joins the worker synchronously.
 
+## CrossWave
+
+Select CrossWave to see the parameter inspector and live cyan/violet sampling
+grid. Amplitude X/Y defaults to .05 (relative width/height), period X/Y to 1
+(relative driving height/width), and phase X/Y to 0 turns. Amplitude permits
+−1 to 1; period .05 to 10; phase −1 to 1. Values must be finite. Negative
+amplitude reverses displacement. Click the choice buttons to cycle
+Wrap / Clamp / Mirror / Transparent and Bilinear / Nearest. Wrap and
+Bilinear are the defaults. Fractional sampling is alpha-weighted, returned
+as straight RGBA, with no working-channel clamp.
+
+Amplitude and period each start **linked**. Click the Ion closed padlock to
+show independent X/Y fields; click the open padlock to relink from X.
+Linked values are written to both real parameters; phase is independently
+editable. Defaults restores values while keeping your linking preferences.
+Invalid drafts keep the most recent valid configuration and disable Apply.
+Toggle a link to discard both affected drafts and use committed values.
+
+The grid illustrates mapped **destination sample locations in source
+coordinates** (gray rectangle = original source extent); it is not a
+rendered image or the inverse of a forward warp. Cyan lines trace horizontal
+destination grid lines; violet traces vertical lines. The preview preserves
+the selected document aspect, updates as valid numbers change, and uses
+the same NewLib `CrossWave` mapping as the worker. It remains on the UI
+thread and is withdrawn when switching operations. Very small windows may
+need expansion for comfortable editing.
+
+See [spatial sampling contracts](../../../docs/SpatialSampling.md) and
+[linked editor and preview design](DescribedParameters.md#linked-presentations-and-previews).
+
 ## Processing and Ion Orbit
 
 Execution uses one long-lived dedicated processing thread. Capture occurs
@@ -113,6 +144,23 @@ A persistent PROCESSING status remains in the title area regardless of pointer
 position or tab switching.
 
 ## Linux and Windows smoke procedure
+
+CrossWave-specific smoke (also run with `--workers 4`):
+
+1. Open a non-square image with distinct edges or a translucent PNG.
+   Select CrossWave, verify linked amplitude/period lock glyphs and the live
+   grid. Set amplitude to 0: Apply must produce an independent identity tab.
+2. Unlock amplitude, edit X and Y independently, then relock: Y follows X.
+   Repeat with period. Try a negative amplitude and phase .25; enter period
+   0 or nonnumeric text and verify validation and unchanged preview, then reset.
+3. Cycle the four boundaries and both interpolation choices; use a strong
+   amplitude on an image with prominent edges. Wrap crosses the seam,
+   Transparent introduces clear regions without darkening the RGB at edges.
+4. Resize from wide to narrow and back; switch operations, return to CrossWave,
+   and verify grid and editor state. Start a large transform, then edit
+   parameters and switch tabs while Ion Orbit is active. The result must use
+   the captured parameters; export it and reopen the PNG. Test whole-window
+   Keep and Discard while processing, then confirm clean shutdown.
 
 Use the normal NewAge shell (Git Bash on Windows). Try both landscape and
 portrait images, JPEG and a PNG with translucent colored pixels.

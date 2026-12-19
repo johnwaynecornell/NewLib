@@ -107,6 +107,46 @@ disables Apply. Reset updates the typed values and editor drafts. Operation
 choices retain their independent configurations/drafts while switching.
 The UI observes explicit parameter notifications; external storage still requires Refresh.
 
+## Linked presentations and previews
+
+`LinkedParameterPair` is application-local presentation policy for two distinct
+compatible typed parameters (checked via IParameter.Meta.ValueType). It holds
+references, not a new authoritative value. The inspector registers the
+CrossWave amplitude and period pairs explicitly. While linked, the X editor
+is displayed for both parameters; when unlocked both original adapters are
+arranged. CrystalLayoutHost expires the old arrangement and releases
+inactive input targets. Adapters retain their configuration across operation
+switches and unsubscribe at disposal. The lock button borrows a CrystalImage
+with an owned Skia glyph, replaced/disposed when the state changes.
+
+A linked edit validates against both parameters and checks writability before
+assignment. Relinking takes the committed X value; both draft texts are reset
+to committed values, even if the numerical values were already equal.
+When linked, a notified external change in either member propagates to the
+other member, with a reentrancy guard; it never writes back to the emitting
+parameter during its ValueChanged notification. External getters must still
+call Refresh. Impossible validation or incompatible external normalization
+breaks the link and leaves observed values intact; arbitrary setter side
+effects cannot be rolled back. A failed relink leaves the pair independent.
+Defaults restores values without changing the link preference. This is editor
+linking, **not image channel protection**.
+
+`ICrystalOperationPreview` supplies a layout participant, draw action,
+invalidation, aspect and disposal contract. OperationInspector acquires the
+CrossWave preview on selection and unbinds/disposes it before another operation
+is selected. It subscribes to committed parameter notifications and retains
+the last valid immutable mathematical mapping. The preview draws a bounded
+vector grid (two families of nine lines with 256 segments each) on the UI
+thread. It does not read or resample the working image or touch the worker
+snapshot. Operations without previews have no preview allocation.
+
+Potential future ICrystalParameterEditor design: provide an adapter's
+presentation/interaction, draft validation, synchronization and lifecycle;
+support author-created compound adapters and factory selection without
+adding presentation to semantic metadata. Linked editing might become a
+reusable typed bridge over multiple parameters. Generalize only after more
+consumers; do not migrate into CrystalSkia yet.
+
 ## Future migration
 
 Keep experimenting in CrystalImageLab before promoting the contracts. When

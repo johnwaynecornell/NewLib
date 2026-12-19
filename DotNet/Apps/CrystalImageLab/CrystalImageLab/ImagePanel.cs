@@ -134,7 +134,10 @@ internal sealed class ImagePanel : ICrystalPanel
         float headerHeight = Math.Min(48, size.Height / 5);
         float rowHeight = Math.Min(38, size.Height / 6);
         float footerHeight = Math.Min(62, size.Height / 5);
-        float inspectorHeight = Math.Min(164, size.Height / 4);
+        float remainder = Math.Max(0, size.Height - headerHeight - 2 * rowHeight - footerHeight);
+        float inspectorHeight = Inspector.HasPreview
+            ? Math.Min(size.Width < 700 ? 420 : 360, remainder * (size.Width < 700 ? .78f : .65f))
+            : Math.Min(164, size.Height / 4);
         float bodyHeight = Math.Max(0, size.Height - headerHeight - 2 * rowHeight - footerHeight - inspectorHeight);
         float y = 0;
         Add(header, 0, y, size.Width, headerHeight);
