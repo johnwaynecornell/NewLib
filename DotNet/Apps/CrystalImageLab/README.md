@@ -11,15 +11,14 @@ creates independent floating-point results without editing their source. See
 
 Enter a configured NewAge workspace with JWCEssentials, CrystalCatalystLibrary
 and NewLib registered. Build native dependencies as usual, then managed
-dependencies in that order. This milestone requires the coordinated CrystalCatalystLibrary
-`feature/panel-close-negotiation` branch (native and managed).
-For review, check out both feature branches and build in dependency order:
+dependencies in that order. CrystalImageLab requires matching native and managed
+CrystalCatalystLibrary builds with panel close negotiation support (now on main).
+Build in dependency order:
 
 ```bash
 newage_build_native.sh JWCEssentials Debug
 newage_build_managed.sh JWCEssentials Debug
-newage_build_native.sh CrystalCatalystLibrary Debug
-newage_build_managed.sh CrystalCatalystLibrary Debug
+newage_build_coordinated.sh CrystalCatalystLibrary Debug
 newage_build_managed.sh NewLib Debug
 CrystalImageLab
 CrystalImageLab "/path/to/a picture.png"
@@ -33,6 +32,17 @@ discovery follows the entered workspace's lane. The csproj is a consumer of
 staged references, not an offering. Its references correspond to
 `newage_csproj apply CrystalImageLab/CrystalImageLab.csproj NewLib_Crystal --recursive --dry-run`
 (run from this directory). No app manifest is necessary.
+
+## Imported image orientation
+
+Import reads `SKCodec.EncodedOrigin` (EXIF orientation where supported by the
+codec). All eight orientations, including reflections and transpositions, are
+normalized into the working FEisel. Orientations 5–8 exchange width and height.
+Pixel rearrangement copies the already-decoded straight-alpha float samples
+exactly; it does not resample, blend, clamp or quantize them. Unoriented images
+use the original decoded buffer. Dimensions, display, subsequent operations and
+PNG export all use the normalized raster; export does not reapply or retain the
+original orientation metadata. Codec and export precision limits still apply.
 
 ## Operations
 
@@ -107,6 +117,20 @@ position or tab switching.
 Use the normal NewAge shell (Git Bash on Windows). Try both landscape and
 portrait images, JPEG and a PNG with translucent colored pixels.
 
+For orientation specifically, on Linux and Windows:
+
+- Open an asymmetric non-square JPEG or WebP with EXIF orientation 6 or 8
+  (such as a portrait phone photo) and compare to an orientation-aware viewer.
+  Check that dimensions are exchanged from the encoded raster.
+- Open a mirrored example (orientation 2, 4, 5 or 7); compare distinct corners
+  or readable text, not just the aspect ratio. Try a translucent WebP if available.
+- Apply Invert or Smooth with radius 0; the generated tab retains the normalized
+  dimensions and geometry. Export to a new PNG, reopen it and verify that no
+  second rotation or reflection occurs. Check translucent colors and file closure.
+- The automated `OrientationTests` use all eight variants of a lossless 3×2
+  RGBA WebP, a rotated JPEG, and exact unrestricted float sample rearrangement.
+
+
 1. Run `CrystalImageLab --help`, then launch with no arguments. Check the dark
    Ion palette and neutral viewport. Resize to wide, tall and very small
    windows; re-expand. No image, controls or status should cause a crash.
@@ -163,7 +187,7 @@ portrait images, JPEG and a PNG with translucent colored pixels.
 
 The application uses path text fields rather than a platform-specific file
 picker. Image import/export are synchronous; large files may briefly block interaction.
-Only PNG export is implemented; image orientation/animation, profile editing and
+Only PNG export is implemented; image animation, profile editing and
 lossless high-bit-depth import/export are future work. The UI uses existing
 CrystalPanelWindow, CrystalLayoutHost, CrystalButton and CrystalTextEditor;
 appearance is localized in Ion.cs. This milestone does not introduce
