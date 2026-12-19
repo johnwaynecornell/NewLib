@@ -104,8 +104,8 @@ ImageLab chooses a narrow application policy instead:
    straight-alpha behavior independently of UI. Start with Fill-based
    transforms, Smooth and signed Sobel; decide alpha policies before using
    legacy arithmetic or weighted Filter unchanged.
-2. Add boundary-aware sampling around InterpolPoint before CrossWave; test
-   fractional edges, negative offsets, singleton axes, transparency.
+2. Boundary-aware sampling and CrossWave now exist as opt-in APIs; see
+   [SpatialSampling](SpatialSampling.md). Legacy InterpolPoint is unchanged.
 3. Establish a cancellable processing/preview ownership model only when
    expensive operations or multiple documents demand it. Measure batch
    scheduling and Smooth2 equivalence.
@@ -148,3 +148,18 @@ thread. UI reads and scoped pixel leases remain on the UI thread; computation
 reads immutable source arrays and writes distinct output arrays. The app
 does not yet support cancellation or arbitrary reference-valued parameter
 deep snapshots. Weighted kernels remain fixed 3×3 with a center weight.
+
+## Spatial transformations follow-up
+
+NewLib now supplies SpatialSampling (nearest/bilinear with wrap, clamp,
+endpoint-reflecting mirror and transparent policies), SpatialTransform
+(allocated or distinct supplied target, direct assignment, Lightning row
+slices), and immutable CrossWave. Bilinear spatial sampling uses alpha-weighted
+RGB returned as straight alpha, unlike legacy straight-channel Interpolate;
+exact integer samples preserve extended/hidden RGBA. See the detailed
+[spatial contract](SpatialSampling.md) for signed/zero-alpha policy, coordinate
+conventions, errors and aliasing. CrossWave precomputes row/column offsets
+and shares the mapping with the application-local geometric preview.
+The operation snapshots its eight independent parameters before processing;
+linked amplitude/period editors do not alter the underlying representation.
+No library presentation dependencies or legacy filter changes were added.
