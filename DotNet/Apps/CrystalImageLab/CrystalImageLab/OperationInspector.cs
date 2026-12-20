@@ -6,11 +6,12 @@ using CrystalLayout;
 using CrystalSkia.net;
 using JWCEssentials.net.Binding;
 using SkiaSharp;
+using NewLib;
 
 namespace CrystalImageLab;
 
 /// <summary>Pilot editor policy; semantic metadata remains independent of Crystal.</summary>
-internal enum ParameterEditorKind { Text, Numeric, Choice, IntegerStepper, ActiveDocument }
+internal enum ParameterEditorKind { Text, Numeric, Choice, IntegerStepper, ActiveDocument, Color }
 
 internal sealed class OperationInspector : IDisposable
 {
@@ -22,6 +23,17 @@ internal sealed class OperationInspector : IDisposable
     private readonly CrystalButton[] selectors;
     private readonly List<(LinkedParameterPair Pair, CrystalImage Glyph, CrystalButton Button)> links = [];
     private ICrystalOperationPreview? preview;
+    private readonly ResizeOperation resize;
+    private readonly AspectParameterPair aspect;
+    private readonly CrystalImage aspectGlyph;
+    private readonly CrystalButton aspectButton;
+    private readonly CrystalButton[] percentages;
+    private readonly Action<Action<rgba_f>> showPalette;
+    private readonly Action closePalette;
+    internal ResizePreview? CurrentResizePreview => preview as ResizePreview;
+    internal AspectParameterPair Aspect => aspect;
+    internal ColorParameterEditor ColorEditor => editors[resize].Single(e => e.Kind == ParameterEditorKind.Color).Color!;
+    internal bool IsResize => ReferenceEquals(Selected, resize);
     private string? linkError;
     internal CrossWavePreview? CurrentPreview => preview as CrossWavePreview;
     internal bool HasPreview => preview is not null;
@@ -37,17 +49,21 @@ internal sealed class OperationInspector : IDisposable
     internal IReadOnlyList<ImageOperation> Operations => operations;
     internal CrystalLayoutHost Host { get; }
     internal string? ValidationError => VisibleEditors().Select(e => e.Error).FirstOrDefault(e => e is not null)
-        ?? (Selected is InterpolateOperation interpolate ? interpolate.CheckSource(activeDocument) : null);
+        ?? (Selected is InterpolateOperation interpolate ? interpolate.CheckSource(activeDocument) : IsResize ? resize.SizeError : null);
     internal string? EditorText(string id) => editors[Selected].Single(e => e.Parameter.Id == id).Field?.Text;
     internal ParameterEditorKind EditorKind(string id) => editors[Selected].Single(e => e.Parameter.Id == id).Kind;
     internal void Step(string id, int delta) => editors[Selected].Single(e => e.Parameter.Id == id).Step(delta);
     internal void CaptureActive(string id) => editors[Selected].Single(e => e.Parameter.Id == id).CaptureActive();
 
     internal OperationInspector(AnsiSkiaRenderer renderer, Func<CrystalTextEditor> createEditor, Action applyOperation, Action redraw,
-        Func<ImageOperation, IParameter, ParameterEditorKind?>? presentationOverride = null)
+        Func<ImageOperation, IParameter, ParameterEditorKind?>? presentationOverride = null, Action<Action<rgba_f>>? showPalette = null, Action? closePalette = null)
     {
         this.renderer = renderer;
         this.redraw = redraw;
+        this.showPalette = showPalette ?? (_ => { });
+        this.closePalette = closePalette ?? (() => { });
+        resize = operations.OfType<ResizeOperation>().Single();
+        aspect = new(resize);
         Selected = operations[0];
         Host = new(new LayoutParticipant(Suggest, Arrange)) { Background = Ion.Graphite };
         selectors = operations.Select(op => Button(op.Name, () => Select(op))).ToArray();
@@ -59,6 +75,11 @@ internal sealed class OperationInspector : IDisposable
         foreach (var operation in operations)
             editors.Add(operation, operation.Parameters.Select(p => new ParameterEditor(this, p, createEditor,
                 presentationOverride?.Invoke(operation, p) ?? DefaultKind(p))).ToArray());
+        aspectGlyph = new CrystalImage(IonLockGlyph.Create(true), ownsImage: true);
+        aspectButton = new CrystalButton(image: aspectGlyph) { Style = Ion.Button with { Padding = new SizeF(2, 2) } };
+        aspectButton.Activated += _ => ToggleAspect();
+        Host.Bind(aspectButton);
+        percentages = new[] { 25, 50, 100, 200 }.Select(n => Button(n + "%", () => Percentage(n))).ToArray();
         reset = Button("Defaults", Reset);
         apply = Button("Apply →", applyOperation);
         foreach (var (pair, _, _) in links)
@@ -66,6 +87,7 @@ internal sealed class OperationInspector : IDisposable
             pair.SetLinked(true);
             pair.LinkChanged += () => LinkChanged(pair);
         }
+        aspect.Changed += AspectChanged;
         // Initial glyphs already represent the linked state.
         Update();
     }
@@ -74,12 +96,18 @@ internal sealed class OperationInspector : IDisposable
     {
         if (!editors.ContainsKey(operation)) throw new ArgumentException("Unknown operation.");
         if (ReferenceEquals(Selected, operation)) return;
+        closePalette();
         WithdrawPreview();
         Selected = operation;
         linkError = null;
-        if (operation is CrossWaveOperation wave)
+        preview = operation switch
         {
-            preview = new CrossWavePreview(wave);
+            CrossWaveOperation wave => new CrossWavePreview(wave, renderer),
+            ResizeOperation r => new ResizePreview(r, aspect, renderer),
+            _ => null
+        };
+        if (preview is not null)
+        {
             preview.SetAspect(DocumentAspect);
             Host.Bind(preview.Layout, preview.Draw, null, preview);
         }
@@ -88,12 +116,15 @@ internal sealed class OperationInspector : IDisposable
     }
 
     internal static ParameterEditorKind DefaultKind(IParameter parameter) =>
+        parameter.Meta.ValueType == typeof(rgba_f) ? ParameterEditorKind.Color :
         parameter.Meta.PermittedValues is { Count: > 0 } ? ParameterEditorKind.Choice :
         parameter.Meta.ValueType == typeof(int) || parameter.Meta.ValueType == typeof(float) ||
         parameter.Meta.ValueType == typeof(double) ? ParameterEditorKind.Numeric : ParameterEditorKind.Text;
 
     internal void SetContext(ImageDocument? document, bool busy)
     {
+        if (!ReferenceEquals(activeDocument, document) && document is not null)
+            aspect.SetSource(document.Image.Width, document.Image.Height);
         activeDocument = document;
         blocked = busy;
         preview?.SetAspect(DocumentAspect);
@@ -109,7 +140,16 @@ internal sealed class OperationInspector : IDisposable
     internal void Reset()
     {
         linkError = null;
-        foreach (var editor in VisibleEditors().ToArray()) editor.Reset();
+        if (IsResize)
+        {
+            aspect.ResetSize();
+            foreach (var editor in VisibleEditors())
+            {
+                if (IsDimension(editor.Parameter)) editor.Synchronize();
+                else editor.Reset();
+            }
+        }
+        else foreach (var editor in VisibleEditors().ToArray()) editor.Reset();
         foreach (var editor in editors[Selected].Except(VisibleEditors())) editor.Synchronize();
         Update();
     }
@@ -118,10 +158,37 @@ internal sealed class OperationInspector : IDisposable
     internal void ChooseNext(string id) => editors[Selected].Single(e => e.Parameter.Id == id).ChooseNext();
     internal bool TextInput(string value)
     {
+        if (IsResize && ColorEditor.TextInput(value)) return true;
         var editor = VisibleEditors().FirstOrDefault(e => e.Field?.IsFocused == true);
         if (editor?.Field is not { } field) return false;
         field.TextInput(value);
         return true;
+    }
+
+    private bool IsDimension(IParameter p) => ReferenceEquals(p, resize.Width) || ReferenceEquals(p, resize.Height);
+    internal void ToggleAspect()
+    {
+        linkError = null;
+        try { aspect.SetLinked(!aspect.IsLinked); }
+        catch (ArgumentException error) { linkError = error.Message; }
+        Update();
+    }
+    internal void Percentage(int value)
+    {
+        linkError = null;
+        try
+        {
+            aspect.Percentage(value);
+            foreach (var e in editors[resize].Where(e => IsDimension(e.Parameter))) e.Synchronize();
+        }
+        catch (ArgumentException error) { linkError = error.Message; }
+        Update();
+    }
+    private void AspectChanged()
+    {
+        aspectGlyph.Image = IonLockGlyph.Create(aspect.IsLinked);
+        foreach (var e in editors[resize].Where(e => IsDimension(e.Parameter))) e.Synchronize();
+        Update();
     }
 
     private float DocumentAspect => activeDocument is { } d ? (float)d.Image.Width / d.Image.Height : 1;
@@ -205,55 +272,137 @@ internal sealed class OperationInspector : IDisposable
     private static LayoutParticipant Fill(string name, Action<RectangleF> place) =>
         new((o, size, _) => [new(o, size, name)], (p, at) => place(new(at.X, at.Y, p.Size.Width, p.Size.Height)));
 
+    // The inspector asks for the space its active presentation needs, not a fixed
+    // fraction of a maximized window. The preview shares the control rows when wide.
+    private const float RowHeight = 26;
+    private const float MaximumContentWidth = 1240;
+    private const float CompactWidth = 1000;
+
+    private (int Columns, int Rows, bool Compact, bool SidePreview, float PreviewHeight) LayoutMetrics(float width, int count)
+    {
+        int columns = width >= 670 ? selectors.Length : 4;
+        int selectorRows = (selectors.Length + columns - 1) / columns;
+        bool compact = preview is not null && width >= CompactWidth && (IsResize || Selected is CrossWaveOperation);
+        bool sidePreview = preview is not null && width >= 700;
+        // Resize: four dimensions/choices, shortcuts, actions; RGBA: six rows.
+        // CrossWave: two groups of up to four rows, then actions.
+        int rows = compact ? (IsResize ? 6 : 5) : count + 1 + (IsResize ? 6 : 0);
+        return (columns, selectorRows + 1 + rows, compact, sidePreview,
+            preview is not null && !sidePreview ? 100 : 0);
+    }
+
+    internal float PreferredHeight(float width)
+    {
+        var metrics = LayoutMetrics(width, VisibleParameterCount);
+        return RowHeight * metrics.Rows + metrics.PreviewHeight;
+    }
+
     private IEnumerable<LayoutProposition> Suggest(LayoutParticipant owner, (float Width, float Height) size, LayoutOrientation orientation)
     {
         var slots = new List<LayoutSlot>();
-        float w = size.Width, h = size.Height;
+        // Keep fields and buttons within comfortable reach on very wide monitors.
+        float w = Math.Min(size.Width, MaximumContentWidth), h = size.Height;
+        float origin = (size.Width - w) / 2;
         var current = VisibleEditors().ToArray();
-        int columns = w >= 670 ? selectors.Length : 4;
-        int selectorRows = (selectors.Length + columns - 1) / columns;
-        bool sidePreview = preview is not null && w >= 700;
-        float previewHeight = preview is not null && !sidePreview ? Math.Min(110, h * (current.Length > 6 ? .20f : .28f)) : 0;
-        float row = Math.Min(30, Math.Max(0, h - previewHeight) /
-            (selectorRows + 2 + Math.Max(1, current.Length)));
-        float y = 0;
+        var metrics = LayoutMetrics(w, current.Length);
+        int selectorRows = (selectors.Length + metrics.Columns - 1) / metrics.Columns;
+        float previewHeight = Math.Min(metrics.PreviewHeight, h * (IsResize ? .18f : .28f));
+        float row = Math.Min(RowHeight, Math.Max(0, h - previewHeight) / metrics.Rows);
         for (int i = 0; i < selectors.Length; i++)
         {
-            int line = i / columns;
-            int count = Math.Min(columns, selectors.Length - line * columns);
-            Add(selectors[i].Layout, (i % columns) * w / count, line * row, w / count - 2, row);
+            int line = i / metrics.Columns;
+            int count = Math.Min(metrics.Columns, selectors.Length - line * metrics.Columns);
+            Add(selectors[i].Layout, (i % metrics.Columns) * w / count, line * row, w / count - 2, row);
         }
-        y += row * selectorRows;
+        float y = row * selectorRows;
         Add(details, 4, y, w - 8, row);
         y += row;
         float contentTop = y;
-        float controlsWidth = sidePreview ? w * .60f : w;
-        foreach (var editor in current)
+
+        if (metrics.Compact)
         {
-            var link = LinkFor(editor.Parameter);
-            bool showToggle = link is { } l && ReferenceEquals(editor.Parameter, l.Pair.First);
-            float toggleWidth = showToggle ? Math.Min(32, controlsWidth / 7) : 0;
-            float labelWidth = controlsWidth * .53f;
-            Add(editor.Label, 4, y, labelWidth - 4, row);
-            Add(editor.Layout, labelWidth, y, controlsWidth - labelWidth - toggleWidth - 4, row);
-            if (showToggle) Add(link!.Value.Button.Layout, controlsWidth - toggleWidth, y, toggleWidth, row);
-            y += row;
+            // Independent columns, rather than a tall list. Keep related controls
+            // together even when an equality pair is unlocked.
+            float leftWidth = w * .34f, middleWidth = w * .36f;
+            if (IsResize)
+            {
+                var color = current.Single(e => e.Kind == ParameterEditorKind.Color);
+                foreach (var editor in current.Where(e => !ReferenceEquals(e, color)))
+                {
+                    AddEditor(editor, 0, y, leftWidth);
+                    y += row;
+                }
+                AddShortcuts(0, y, leftWidth);
+                AddEditor(color, leftWidth, contentTop, middleWidth);
+                AddActions(0, y + row, leftWidth);
+            }
+            else
+            {
+                var left = current.Where(e => LinkFor(e.Parameter) is not null).ToArray();
+                var middle = current.Where(e => LinkFor(e.Parameter) is null).ToArray();
+                for (int i = 0; i < left.Length; i++)
+                    AddEditor(left[i], 0, contentTop + i * row, leftWidth);
+                for (int i = 0; i < middle.Length; i++)
+                    AddEditor(middle[i], leftWidth, contentTop + i * row, middleWidth);
+                AddActions(0, contentTop + Math.Max(left.Length, middle.Length) * row, leftWidth + middleWidth);
+            }
+            float previewX = leftWidth + middleWidth;
+            Add(preview!.Layout, previewX + 4, contentTop, w - previewX - 8, h - contentTop);
         }
-        if (current.Length == 0) y += row;
-        Add(reset.Layout, 4, y, Math.Min(140, controlsWidth / 2 - 4), row);
-        Add(apply.Layout, Math.Max(controlsWidth / 2, controlsWidth - 150), y, Math.Min(150, controlsWidth / 2), row);
-        y += row;
-        if (preview is not null)
+        else
         {
-            if (sidePreview) Add(preview.Layout, controlsWidth + 4, contentTop, w - controlsWidth - 8, h - contentTop);
-            else Add(preview.Layout, 4, y, w - 8, h - y);
+            float controlsWidth = metrics.SidePreview ? w * .60f : preview is null ? Math.Min(w, 620) : w;
+            foreach (var editor in current)
+            {
+                AddEditor(editor, 0, y, controlsWidth);
+                y += editor.Kind == ParameterEditorKind.Color ? 6 * row : row;
+            }
+            if (IsResize) { AddShortcuts(0, y, controlsWidth); y += row; }
+            AddActions(0, y, controlsWidth);
+            y += row;
+            if (preview is not null)
+            {
+                if (metrics.SidePreview) Add(preview.Layout, controlsWidth + 4, contentTop, w - controlsWidth - 8, h - contentTop);
+                else Add(preview.Layout, 4, y, w - 8, h - y);
+            }
         }
         yield return new(owner, size, "Operation inspector", orientation, slots);
+
+        void AddEditor(ParameterEditor editor, float x, float top, float width)
+        {
+            if (editor.Kind == ParameterEditorKind.Color)
+            {
+                Add(editor.Label, x + 4, top, width - 8, row);
+                Add(editor.Layout, x + 4, top + row, width - 8, 5 * row);
+                return;
+            }
+            var link = LinkFor(editor.Parameter);
+            bool aspectToggle = IsResize && ReferenceEquals(editor.Parameter, resize.Width);
+            bool showToggle = link is { } l && ReferenceEquals(editor.Parameter, l.Pair.First);
+            float toggleWidth = (showToggle || aspectToggle) ? Math.Min(30, width / 7) : 0;
+            float labelWidth = width * .53f;
+            Add(editor.Label, x + 4, top, labelWidth - 4, row);
+            Add(editor.Layout, x + labelWidth, top, width - labelWidth - toggleWidth - 4, row);
+            if (showToggle) Add(link!.Value.Button.Layout, x + width - toggleWidth, top, toggleWidth, row);
+            if (aspectToggle) Add(aspectButton.Layout, x + width - toggleWidth, top, toggleWidth, row);
+        }
+
+        void AddShortcuts(float x, float top, float width)
+        {
+            for (int i = 0; i < percentages.Length; i++)
+                Add(percentages[i].Layout, x + width * i / percentages.Length, top, width / percentages.Length - 2, row);
+        }
+
+        void AddActions(float x, float top, float width)
+        {
+            Add(reset.Layout, x + 4, top, Math.Min(140, width / 2 - 4), row);
+            Add(apply.Layout, x + Math.Max(width / 2, width - 150), top, Math.Min(150, width / 2), row);
+        }
 
         void Add(ILayoutParticipant layout, float x, float top, float width, float height)
         {
             if (width > 0 && height > 0 && layout.Suggest((width, height)).FirstOrDefault() is { } p)
-                slots.Add(new(p, (x, top)));
+                slots.Add(new(p, (origin + x, top)));
         }
     }
 
@@ -283,6 +432,9 @@ internal sealed class OperationInspector : IDisposable
     {
         WithdrawPreview();
         Host.Dispose();
+        aspect.Changed -= AspectChanged;
+        aspect.Dispose();
+        aspectButton.Dispose(); aspectGlyph.Dispose();
         foreach (var (pair, glyph, button) in links) { pair.Dispose(); button.Dispose(); glyph.Dispose(); }
         foreach (var editor in editors.Values.SelectMany(x => x)) editor.Dispose();
         foreach (var (text, button) in buttons) { button.Dispose(); text.Dispose(); }
@@ -300,7 +452,9 @@ internal sealed class OperationInspector : IDisposable
         internal CrystalTextEditor? Field { get; }
         internal ILayoutParticipant Label { get; }
         internal ILayoutParticipant Layout { get; }
-        internal string? Error { get; private set; }
+        private string? error;
+        internal string? Error { get => Color?.Error ?? error; private set => error = value; }
+        internal ColorParameterEditor? Color { get; }
 
         internal ParameterEditor(OperationInspector inspector, IParameter parameter, Func<CrystalTextEditor> createEditor, ParameterEditorKind kind)
         {
@@ -309,7 +463,15 @@ internal sealed class OperationInspector : IDisposable
             Kind = kind;
             Label = Fill("Parameter label", r => labelBounds = r);
             inspector.Host.Bind(Label, DrawLabel);
-            if (kind == ParameterEditorKind.Choice)
+            if (kind == ParameterEditorKind.Color && parameter is Parameter<rgba_f> color)
+            {
+                Color = new(color, inspector.renderer, createEditor,
+                    inspector.Update,
+                    inspector.showPalette);
+                inspector.Host.Bind(Color.Host);
+                Layout = Color.Host.Layout;
+            }
+            else if (kind == ParameterEditorKind.Choice)
             {
                 var choice = inspector.Button(Format(parameter.UntypedValue) + " ▸", ChooseNext);
                 choice.Enabled = !parameter.IsReadOnly;
@@ -352,7 +514,7 @@ internal sealed class OperationInspector : IDisposable
                 else Layout = fieldLayout;
             }
             Error = Parameter.Validate(Parameter.UntypedValue);
-            Parameter.ValueChanged += ValueChanged;
+            if (Color is null) Parameter.ValueChanged += ValueChanged;
         }
 
         private static string Format(object? value) => Convert.ToString(value, CultureInfo.InvariantCulture) ?? "";
@@ -402,13 +564,18 @@ internal sealed class OperationInspector : IDisposable
         {
             inspector.linkError = null;
             var pair = inspector.LinkFor(Parameter)?.Pair;
+            bool dimension = inspector.IsDimension(Parameter);
             Error = pair?.IsLinked == true ? pair.Validate(value) : Parameter.Validate(value);
+            if (Error is null && dimension && value is int size)
+                Error = inspector.aspect.Validate(ReferenceEquals(Parameter, inspector.resize.Width), size);
             if (Error is null)
             {
                 updating = true;
                 try
                 {
-                    if (pair?.IsLinked == true) pair.Set(value);
+                    if (dimension && value is int sizeValue)
+                        inspector.aspect.Edit(ReferenceEquals(Parameter, inspector.resize.Width), sizeValue);
+                    else if (pair?.IsLinked == true) pair.Set(value);
                     else Parameter.UntypedValue = value;
                     object? actual = Parameter.UntypedValue;
                     if (!preserveDraft || !Equals(actual, value)) Synchronize();
@@ -433,6 +600,7 @@ internal sealed class OperationInspector : IDisposable
             updating = true;
             try
             {
+                if (Color is not null) Color.Synchronize();
                 var actual = Parameter.UntypedValue;
                 Error = Parameter.Validate(actual);
                 if (Field is not null) Field.Text = Format(actual);
@@ -480,6 +648,7 @@ internal sealed class OperationInspector : IDisposable
         public void Dispose()
         {
             Parameter.ValueChanged -= ValueChanged;
+            Color?.Dispose();
             if (Field is not null) { Field.Changed -= TextChanged; Field.Dispose(); }
         }
     }

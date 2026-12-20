@@ -244,3 +244,61 @@ application's initial animated cursor.
 
 See the [image processing inventory](../../../docs/CrystalImageLab-Inventory.md)
 for the reuse audit and known legacy filter semantics.
+
+## Resize and composite color editing
+
+Select **Resize** for a new independent image with a specified canvas size.
+The cyan aspect padlock keeps width and height proportional to the selected
+source, while unlocked dimensions edit independently. Either dimension can
+lead; relinking retains width. Percentage shortcuts (25/50/100/200%) always
+refer to the current source. Defaults restore source dimensions. Switching
+sources retains width and recomputes height if linked, otherwise keeps both.
+
+Stretch scales to the canvas; Fit contains and pads (odd extra pixels on
+right/bottom); Fill crops the central source region. DDA nearest uses legacy
+edge alignment with direct replacement; Nearest uses pixel centers; Bilinear
+is smooth alpha-weighted sampling; Area integrates fractional pixel coverage
+and is particularly useful before Sobel when reducing. Area also supports
+mixed axes and box-based enlargement. See [SpatialSampling](../../../docs/SpatialSampling.md).
+
+Fit's border defaults to transparent black. The RGBA fields accept arbitrary
+finite floats. A bounded slider displays each channel (grey track when outside
+[0,1]); only a user gesture changes the value to the slider's range. The swatch
+displays a checkerboard through alpha. RGB padlock links R/G/B with R leading;
+A is always independent. Named colors opens a scrollable palette backed by
+HtmlColors; choose a row or use arrows and Space/Enter; Escape/outside click
+dismisses. Named presets include alpha = 1; a non-grey preset withdraws RGB
+linking. The geometric preview uses the same placement as execution and
+illustrates aspect distortion, border and crop without computing image pixels.
+Fit borders replace uncovered pixels only (no blending into translucent content).
+
+Resize canvas limits: 32768 per axis, 32 Mi pixels (512 MiB output storage).
+Allocation failures are reported by the processing worker. Actual available
+RAM and existing documents still matter. The output document remains float
+straight RGBA, independently exportable under the existing overwrite policy.
+
+On wide windows the operation inspector is compact: Resize presents dimensions
+and shortcuts, the RGBA editor, and the preview side by side; CrossWave groups
+amplitude/period, phase/sampling and its preview. The inspector requests only the
+height of those rows and caps its content width on larger displays, leaving more
+space for the image. Narrow windows retain the stacked presentation.
+
+### Resize Wayland/Windows interactive smoke
+
+- Build with the normal NewAge managed build. Pure managed numerical tests
+  need not be repeated on both platforms solely for the math; run interactive
+  window, pointer, keyboard, popup scrolling, cursor and closure checks there.
+- Open a landscape or portrait with distinct colored edges. Resize Defaults
+  should reflect its dimensions; try 25%, 50%, 100%, 200%, edit each dimension
+  with aspect linked, unlock and edit independently, relink and switch source.
+- Select Stretch, Fit and Fill; compare the geometric circle/grid, crop outline,
+  and actual output. Try a translucent colored border for Fit and export/reopen.
+- Edit R/G/B/A independently, use RGB padlock, type an extended value such as
+  1.5 or -0.3 and verify grey slider without clamping the text. Move the slider
+  intentionally, try keyboard arrows, invalid text and Defaults. Browse the
+  named palette using mouse, wheel and keyboard; choose a colored preset,
+  reopen and Escape/outside-click. Verify no underlying control activates.
+- Resize window wide/narrow and restore. Run Area reduction on a large image,
+  then Sobel on the small result. While processing, edit parameters or switch
+  tabs; the result must use its original snapshot. Verify busy cursor,
+  independent source/result, protected export and Keep/Discard on close.

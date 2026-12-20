@@ -7,7 +7,7 @@ namespace CrystalImageLab.Operations;
 internal static class ImageOperations
 {
     internal static ImageOperation[] Create() =>
-        [new InvertOperation(), new GrayscaleOperation(), new SmoothOperation(), new SobelOperation(), new WeightedOperation(), new InterpolateOperation(), new CrossWaveOperation()];
+        [new InvertOperation(), new GrayscaleOperation(), new SmoothOperation(), new SobelOperation(), new WeightedOperation(), new InterpolateOperation(), new CrossWaveOperation(), new ResizeOperation()];
 }
 
 internal sealed class InvertOperation() : ImageOperation("invert", "Invert", "Invert RGB around 1; retain straight alpha.")

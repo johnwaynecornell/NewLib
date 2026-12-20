@@ -163,3 +163,17 @@ and shares the mapping with the application-local geometric preview.
 The operation snapshots its eight independent parameters before processing;
 linked amplitude/period editors do not alter the underlying representation.
 No library presentation dependencies or legacy filter changes were added.
+
+### Resize milestone
+
+`ImageResize` and `ResizeGeometry` add reusable Stretch/Fit/Fill resampling to
+NewLib's Spatial directory. FEisel.Blt is reused for edge-aligned direct DDA
+copies, SpatialTransform for pixel-center sampling, and the shared spatial
+straight-alpha accumulator for area coverage. Differential was reviewed:
+its inclusive endpoint progression is different from half-open raster blits;
+the existing DDA suffices. FEisel.Scale retains its legacy behavior unchanged.
+Area includes mixed-axis scaling and box enlargement, not a fixed blur filter.
+See [SpatialSampling.md](SpatialSampling.md#resize-pixel-edge-geometry-and-resampling).
+The app exercises proportional dimension linkage, composite finite RGBA fields
+with bounded display sliders, HtmlColors palette popup, and shared-geometry
+preview; all remain experimental application-local presentation infrastructure.

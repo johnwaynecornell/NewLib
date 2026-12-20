@@ -18,6 +18,8 @@ internal sealed class ImagePanel : ICrystalPanel
     internal OperationInspector Inspector { get; }
     private DocumentTab? pendingDiscard;
     private readonly ProcessingWorker processing;
+    private readonly NamedColorPalette palette;
+    internal NamedColorPalette Palette => palette;
     private readonly IonOrbit orbit = new();
     private readonly Action? requestClose;
     private bool closePrompt, closeAuthorized;
@@ -38,6 +40,7 @@ internal sealed class ImagePanel : ICrystalPanel
     public ImagePanel(CrystalPanelServices services, string? initialPath, int workers = 0)
     {
         requestClose = services.RequestClose;
+        palette = new(renderer);
         input = CreateEditor(services);
         output = CreateEditor(services);
         openLabel = new("Open", renderer);
@@ -56,7 +59,7 @@ internal sealed class ImagePanel : ICrystalPanel
                 ("smooth", "radius") => ParameterEditorKind.IntegerStepper,
                 ("interpolate", "secondary") => ParameterEditorKind.ActiveDocument,
                 _ => null
-            });
+            }, palette.Show, palette.Cancel);
         header = Fill("Title", r => headerArea = r);
         inputLayout = Fill("Input path", r => input.Bounds = r);
         outputLayout = Fill("Output path", r => output.Bounds = r);
@@ -79,6 +82,7 @@ internal sealed class ImagePanel : ICrystalPanel
         Host.Bind(discard);
         Host.Bind(keep);
         Host.Bind(footer, DrawFooter);
+        Host.Bind(palette.Layout, palette.OnDraw, palette, palette);
 
         processing = new(workers);
         if (initialPath is not null)
@@ -135,9 +139,10 @@ internal sealed class ImagePanel : ICrystalPanel
         float rowHeight = Math.Min(38, size.Height / 6);
         float footerHeight = Math.Min(62, size.Height / 5);
         float remainder = Math.Max(0, size.Height - headerHeight - 2 * rowHeight - footerHeight);
-        float inspectorHeight = Inspector.HasPreview
-            ? Math.Min(size.Width < 700 ? 420 : 360, remainder * (size.Width < 700 ? .78f : .65f))
-            : Math.Min(164, size.Height / 4);
+        // Allocate the active inspector's requested height, preserving viewport space.
+        // Small windows may compress the presentation rather than clipping its controls.
+        float inspectorHeight = Math.Min(Inspector.PreferredHeight(size.Width),
+            remainder * (Inspector.IsResize ? .87f : Inspector.HasPreview ? .78f : .65f));
         float bodyHeight = Math.Max(0, size.Height - headerHeight - 2 * rowHeight - footerHeight - inspectorHeight);
         float y = 0;
         Add(header, 0, y, size.Width, headerHeight);
@@ -158,6 +163,7 @@ internal sealed class ImagePanel : ICrystalPanel
             Add(keep.Layout, size.Width - buttonWidth, y, buttonWidth, footerHeight);
         }
         else Add(footer, 0, y, size.Width, footerHeight);
+        if (palette.Visible) Add(palette.Layout, 0, 0, size.Width, size.Height);
         yield return new(owner, size, "CrystalImageLab", orientation, slots);
 
         void Row(ILayoutParticipant field, ILayoutParticipant button)
@@ -235,7 +241,9 @@ internal sealed class ImagePanel : ICrystalPanel
 
     public void AfterIdle()
     {
-        if (disposed || !processing.TryTake(out var completion)) return;
+        if (disposed) return;
+        if (palette.Visible) Host.FocusChild(palette);
+        if (!processing.TryTake(out var completion)) return;
         processingLabel = null;
         Host.Cursor = null;
         if (closeAuthorized)
@@ -270,6 +278,7 @@ internal sealed class ImagePanel : ICrystalPanel
     public bool OnCloseRequested()
     {
         if (disposed) return true;
+        palette.Cancel();
         if (closeAuthorized) return !processing.IsBusy;
         if (!processing.IsBusy && !Documents.Any(d => d.IsModified)) return true;
         if (!closePrompt)
@@ -347,6 +356,7 @@ internal sealed class ImagePanel : ICrystalPanel
 
     private void SelectedChanged()
     {
+        palette.Cancel();
         CancelDiscard();
         if (previousDocument is { } old) old.ExportPath = output.Text;
         previousDocument = SelectedDocument;
@@ -427,6 +437,7 @@ internal sealed class ImagePanel : ICrystalPanel
 
     public bool Handle(CrystalPanelKey key)
     {
+        if (palette.Visible) { if (!key.OtherModifiers) { palette.SetFocus(true); palette.KeyDown(key.Key, key.Shift, key.Control); } return true; }
         if (key.OtherModifiers) return false;
         if (key.Key == KeyCode.Escape && closePrompt) { KeepOpen(); return true; }
         if (key.Control)
@@ -458,6 +469,7 @@ internal sealed class ImagePanel : ICrystalPanel
         disposed = true;
         processing.Dispose();
         Host.Dispose();
+        palette.Dispose();
         orbit.Dispose();
         Inspector.Dispose();
         discard.Dispose();

@@ -156,3 +156,60 @@ conflict. Consider typed change event convenience, observation adapters,
 nullable/reference values, custom comparers and richer editors only as real
 consumers demand. No metadata subclass hierarchy or universal editor library
 is required here.
+
+## Resize: proportional and composite presentations
+
+Resize keeps width/height as ordinary integer parameters. The application-local
+`AspectParameterPair` holds only the selected source's dimensions and link state.
+Equality linking (CrossWave) hides a redundant editor; proportional linking
+keeps both editors visible. Each direct edit derives the other dimension from
+the original source aspect, rounds nearest (ties away from zero, at least one),
+and validates both the individual dimensions and combined allocation before
+writing. Relinking uses width as leader. The first source initializes output to
+its dimensions (scaled down to the allocation limit if necessary); later source
+changes retain width and derive height if locked, or retain both if unlocked.
+If that linked result is invalid the link is withdrawn without overwriting the
+dimensions. Percent shortcuts calculate both values from the current source
+regardless of lock state, never the prior output. Defaults restore current source
+dimensions (subject to limits). Separate ordinary parameter notifications may
+observe the intermediate dimension; execution snapshots are captured only after
+the UI edit finishes. No transactional external setter guarantee is implied.
+
+`ColorChannels` projects RGBA into four channel views without storing four
+additional parameters. This is analogous to delegate/BoundVar channel bridges,
+but the concrete adapter performs the complete composite read-modify-write in
+one assignment. RGB equality links the three channels with R leading on relink;
+alpha remains independent. An external unequal RGB update or colored named
+preset withdraws the equality link. Each composite edit publishes at most one
+parameter value notification (if changed); reset and external changes refresh
+the fields/swatches. Finite floats are accepted without [0,1] constraints.
+Text drafts are separate from values: invalid text disables Apply; a subsequent
+composite edit/reset resynchronizes other fields. Display-only swatches and
+slider projections clamp to [0,1], with the slider track grey when extended.
+Dragging/clicking or arrow/Home/End key gestures explicitly assign a bounded
+value; synchronization never writes back clamped data.
+
+`ColorParameterEditor` is a nested host under the inspector's adapter. Its
+swatch, text fields, sliders and lock glyph are presentation resources; none
+enter the binding namespace or snapshots. A named-color chooser takes an
+`Action<rgba_f>` callback, and adapts NewLib.HtmlColors to CrystalList logical
+items inside CrystalPopupHost. Popup acceptance returns a complete RGBA preset
+(including opaque alpha), not an individual channel. Escape or outside click
+cancel, and selection/closure withdraw the overlay. No popup is mandated by
+ParameterMeta, and another consumer may use the same parameter with a different
+presentation. This is a practical callback seam for future editor factories,
+not a generalized property-grid or color-picker API.
+
+### Promotion candidates
+
+The lock glyph geometry and customizable color inputs, and the described
+parameter types (coordinated dependency update required) are strong candidates
+for direct promotion. CrystalTabs has a exercised acquisition/selection/
+withdrawal contract; its migration should remain a distinct CrystalSkia task.
+The equality/proportional pairs demonstrate different relations and share
+validation, source-of-truth and reentrancy principles; keep them distinct until
+more concrete use cases establish a common contract. The editor and preview
+adapters have now handled scalar, choice, document and composite values, but
+remain application-local; a future reusable editor interface should separate
+validation drafts, layout, binding, lifetime and specialized presentation
+selection without depending on image-specific types.
