@@ -2,15 +2,17 @@
 
 using System.Text;
 using AngleSharp.Html.Parser;
+using AngleSharp.Dom;
 
 Console.WriteLine("Hello, World!");
 
 AngleSharp.Html.Parser.HtmlParser htmlParser = new HtmlParser();
-string source = new StreamReader("Input.htm").ReadToEnd();
+string source = File.ReadAllText("Input.htm");
 
 var doc = htmlParser.ParseDocument(source);
 
-var elem = doc.Body.FirstElementChild.FirstElementChild;
+IElement? elem = doc.Body?.FirstElementChild?.FirstElementChild
+    ?? throw new InvalidDataException("Expected a color group in the HTML body.");
 
 StringBuilder groups = new StringBuilder();
 StringBuilder table = new StringBuilder();
@@ -37,18 +39,22 @@ while (elem != null)
     bool F = true;
     groups.AppendLine($"\tColorGroups[\"{color}\"] = new List<string>{{");
     
-    var l = elem.NextElementSibling.FirstElementChild;
+    var groupTable = elem.NextElementSibling
+        ?? throw new InvalidDataException($"Missing table for color group {color}.");
+    var l = groupTable.FirstElementChild;
 
     if (l != null)
     {
         groups.Append("\t\t");
 
-        for (var elem2 = l.FirstElementChild.NextElementSibling; elem2 != null; elem2 = elem2.NextElementSibling)
+        for (var elem2 = l.FirstElementChild?.NextElementSibling; elem2 != null; elem2 = elem2.NextElementSibling)
         {
-            var elem3 = elem2.FirstElementChild.NextElementSibling;
+            var elem3 = elem2.FirstElementChild?.NextElementSibling
+                ?? throw new InvalidDataException($"Missing color name in group {color}.");
 
             string color_name = elem3.TextContent.Trim();
-            string hex = elem3.NextElementSibling.TextContent.Trim();
+            string hex = elem3.NextElementSibling?.TextContent.Trim()
+                ?? throw new InvalidDataException($"Missing hex value for {color_name}.");
 
             if (!F) groups.Append(", ");
             F = false;
@@ -65,7 +71,7 @@ while (elem != null)
         groups.AppendLine(colors.ToString());
     }
 
-    elem = elem.NextElementSibling.NextElementSibling;
+    elem = groupTable.NextElementSibling;
 }
 
 groups.AppendLine("};");
