@@ -70,9 +70,7 @@ namespace NewLib
         /// <param name="pixels">The type of the pixels (must be a valid NewLib pixel struct).</param>
         public Eisel(int width, int height, Type pixels)
         {
-            Type arrayType = pixels.MakeArrayType(2);
-            Memory = (Array) arrayType.GetConstructor(new Type[] {typeof(int), typeof(int)})
-                .Invoke(new object[] {height, width});
+            Memory = Array.CreateInstance(pixels, height, width);
 
             this.PixelType = pixels;
             this.PixelFormat = Pixels_NewLib.pixFormatOf(pixels);

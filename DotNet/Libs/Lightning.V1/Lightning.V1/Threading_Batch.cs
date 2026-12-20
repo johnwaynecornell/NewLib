@@ -14,7 +14,8 @@ namespace Lightning
 			public System.Threading.Thread[] Threads;
 			protected int _Cores;
 
-			public delegate object BatchDelegate (long Start, long End, Entry entry, Object Param);
+			// A slice can run without a payload and can complete without returning a value.
+			public delegate object? BatchDelegate (long Start, long End, Entry entry, Object? Param);
 
 			[ThreadStatic]
 			public static Batch? batch;
@@ -24,13 +25,13 @@ namespace Lightning
 				public BatchDelegate _delegate;
 				public long Start;
 				public long End;
-				public Object Param;
+				public Object? Param;
 				public object? Return = null;
 
 				public int index;
 				public object[] entries;
 				
-				public Entry (int index, object[] entries, BatchDelegate _delegate, long Start, long End, Object Param)
+				public Entry (int index, object[] entries, BatchDelegate _delegate, long Start, long End, Object? Param)
 				{
 					this._delegate = _delegate;
 					this.Start = Start;
@@ -144,23 +145,23 @@ namespace Lightning
 				}
 			}
 
-			public static object[] one(BatchDelegate x, long a, long b, object p)
+			public static object?[] one(BatchDelegate x, long a, long b, object? p)
 			{
 				object [] work = new object[1];
 				Batch.Entry e;
 				work[0] = e = new Batch.Entry (0, work, x, a, b, p);
 				e.Return = x(a, b, e, p);
-				return new object[]{e.Return};
+				return new object?[]{e.Return};
 			}
 			
-			public static object[] DistributeOnThreads (BatchDelegate x, object p)
+			public static object?[] DistributeOnThreads (BatchDelegate x, object? p)
 			{
 				if (batch == null)
 				{
 					return one(x, 0, 0, p);
 				}
 				else {
-					object[] ret = new object[batch.Cores];
+					object?[] ret = new object?[batch.Cores];
 					object [] work = new object[batch.Cores];
 					object[] work2  = new object[work.Length];
 					
@@ -173,7 +174,7 @@ namespace Lightning
 					batch.work = work;
 					batch.Run ();
 
-					for (int i = 0; i < work2.Length; i++) ret[i] = ((Entry?) work2[i]!)?.Return!;
+					for (int i = 0; i < work2.Length; i++) ret[i] = ((Entry) work2[i]).Return;
 					return ret;
 
 				}
@@ -181,14 +182,14 @@ namespace Lightning
 			}
 
 			
-			public static object[] Distribute (BatchDelegate x, long a, long b, object p)
+			public static object?[] Distribute (BatchDelegate x, long a, long b, object? p)
 			{
 				if (batch == null)
 				{
 					return one(x, a, b, p);
 				}
 				else {
-					object[] ret = new object[batch.Cores];
+					object?[] ret = new object?[batch.Cores];
 					object [] work = new object[batch.Cores];
 					object[] work2  = new object[work.Length];
 					
@@ -207,14 +208,14 @@ namespace Lightning
 					batch.work = work;
 					batch.Run ();
 
-					for (int i = 0; i < work2.Length; i++) ret[i] = ((Entry?) work2[i]!)?.Return!;
+					for (int i = 0; i < work2.Length; i++) ret[i] = ((Entry) work2[i]).Return;
 					return ret;
 
 				}
 
 			}
 
-			public static object[] DistributeUneven (BatchDelegate x, long a, long b, object p)
+			public static object?[] DistributeUneven (BatchDelegate x, long a, long b, object? p)
 			{
 				if (batch == null)
 					return one (x, a, b, p);
@@ -222,7 +223,7 @@ namespace Lightning
 					
 					object [] work = new object[batch.Cores*3];
 					object [] work2 = new object[work.Length];
-					object[] ret = new object[work.Length];
+					object?[] ret = new object?[work.Length];
 					
 					long sz = (long)Math.Ceiling ((b - a) / (double) work.Length);
 
@@ -239,13 +240,13 @@ namespace Lightning
 					batch.work = work;
 					batch.Run ();
 					
-					for (int i = 0; i < work2.Length; i++) ret[i] = ((Entry?) work2[i]!)?.Return!;
+					for (int i = 0; i < work2.Length; i++) ret[i] = ((Entry) work2[i]).Return;
 					return ret;
 
 				}
 			}
 
-			public static object[] DistributeFull (BatchDelegate x, long a, long b, object p)
+			public static object?[] DistributeFull (BatchDelegate x, long a, long b, object? p)
 			{
 				if (batch == null)
 					return one(x, a, b, p);
@@ -258,7 +259,7 @@ namespace Lightning
 
 					object[] work = new object[s];
 					object[] work2 = new object[work.Length];
-					object[] ret = new object[work.Length];
+					object?[] ret = new object?[work.Length];
 
 					long sz = (long) Math.Ceiling((b - a) / (double) work.Length);
 
@@ -276,7 +277,7 @@ namespace Lightning
 					batch.work = work;
 					batch.Run();
 					
-					for (int i = 0; i < work2.Length; i++) ret[i] = ((Entry?) work2[i]!)?.Return!;
+					for (int i = 0; i < work2.Length; i++) ret[i] = ((Entry) work2[i]).Return;
 					return ret;
 				}
 			}

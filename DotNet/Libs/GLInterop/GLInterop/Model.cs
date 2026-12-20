@@ -461,7 +461,7 @@ namespace GLInterop
                 return null;
             }, 0, triangles, null);
             
-            object[] R = _Threading.Batch.Distribute((start, end, entry, param) =>
+            object?[] R = _Threading.Batch.Distribute((start, end, entry, param) =>
             {
                 Pnt3D_dVolume Vol = Pnt3D_dVolume.Infinity_Inv;
 
@@ -485,7 +485,7 @@ namespace GLInterop
             
             boundingBox = Pnt3D_dVolume.Infinity_Inv;
 
-            for (int i = 0; i < R.Length; i++) boundingBox = boundingBox.contain((Pnt3D_dVolume) R[i]);
+            for (int i = 0; i < R.Length; i++) boundingBox = boundingBox.contain((Pnt3D_dVolume) (R[i] ?? throw new InvalidOperationException("Normal computation did not return a bounding volume.")));
         }
     }
 }

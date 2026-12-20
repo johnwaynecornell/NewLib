@@ -53,7 +53,7 @@ namespace Lightning
 
                         if (oo >= L.Length)
                         {
-                            return null!;
+                            return null;
                         }
                     }
 
@@ -143,12 +143,12 @@ namespace Lightning
                             //checkArray(_A, L, oo, cap, comparison);
                         } while ((oo + L[oo]) < cap);
                     }
-                    return null!;
+                    return null;
                 };
 
                 while (L[0] != L.Length)
                 {
-                    _Threading.Batch.DistributeOnThreads(bd, null!);
+                    _Threading.Batch.DistributeOnThreads(bd, null);
 
                     sz = L[0];
                     if (sz < L.Length) sz = sz << 1;

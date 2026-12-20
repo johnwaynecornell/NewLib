@@ -516,7 +516,7 @@ namespace NewLib
         {
             dpdata[,] ret = new dpdata[Height,Width];
             
-            _Threading.Batch.Distribute((long low, long high, _Threading.Batch.Entry entry, object dta) =>
+            _Threading.Batch.Distribute((long low, long high, _Threading.Batch.Entry entry, object? dta) =>
             {
                 for (int y = (int) low; y < high; y++)
                 {
