@@ -96,25 +96,28 @@ public static class SpatialSampling
             return remainder == period ? 0 : remainder;
         }
 
-        private struct WeightedSamples
+
+    }
+
+    internal struct WeightedSamples
+    {
+        private double a, r, g, b, sr, sg, sb;
+        internal void Add(rgba_f pixel, double weight)
         {
-            private double a, r, g, b, sr, sg, sb;
-            internal void Add(rgba_f pixel, double weight)
+            if (weight == 0) return;
+            double aw = pixel.a * weight;
+            a += aw;
+            if (aw != 0)
             {
-                if (weight == 0) return;
-                double aw = pixel.a * weight;
-                a += aw;
-                if (aw != 0)
-                {
-                    r += pixel.r * aw; g += pixel.g * aw; b += pixel.b * aw;
-                }
-                // Preserve informational RGB when alpha is zero (including signed cancellation).
-                sr += pixel.r * weight; sg += pixel.g * weight; sb += pixel.b * weight;
+                r += pixel.r * aw; g += pixel.g * aw; b += pixel.b * aw;
             }
-            internal readonly rgba_f Result => a == 0
-                ? new((float)sr, (float)sg, (float)sb, 0)
-                : new((float)(r / a), (float)(g / a), (float)(b / a), (float)a);
+            // Preserve informational RGB when alpha is zero (including signed cancellation).
+            sr += pixel.r * weight; sg += pixel.g * weight; sb += pixel.b * weight;
         }
+        internal readonly rgba_f Result => Normalized(1);
+        internal readonly rgba_f Normalized(double weight) => a == 0
+            ? new((float)(sr / weight), (float)(sg / weight), (float)(sb / weight), 0)
+            : new((float)(r / a), (float)(g / a), (float)(b / a), (float)(a / weight));
     }
 
     internal static rgba_f[,] Storage(FEisel image)
@@ -146,11 +149,19 @@ public static class SpatialTransform
     public static void Apply(FEisel source, FEisel target, Func<int, int, (double X, double Y)> map,
         SpatialBoundary boundary = SpatialBoundary.Wrap, SpatialInterpolation interpolation = SpatialInterpolation.Bilinear)
     {
+        ArgumentNullException.ThrowIfNull(target);
+        ApplyRegion(source, target, 0, 0, target.Width, target.Height, map, boundary, interpolation);
+    }
+
+    internal static void ApplyRegion(FEisel source, FEisel target, int left, int top, int width, int height,
+        Func<int, int, (double X, double Y)> map, SpatialBoundary boundary, SpatialInterpolation interpolation)
+    {
         ArgumentNullException.ThrowIfNull(map);
         var sampler = new SpatialSampling.Sampler(source, boundary, interpolation);
         var output = SpatialSampling.Storage(target);
         if (ReferenceEquals(source.m, output)) throw new ArgumentException("Source and destination must not share storage.", nameof(target));
-        int width = target.Width, height = target.Height;
+        if (left < 0 || top < 0 || width <= 0 || height <= 0 || left > target.Width - width || top > target.Height - height)
+            throw new ArgumentOutOfRangeException(nameof(width));
         ExceptionDispatchInfo? failure = null;
         _Threading.Batch.DistributeUneven((low, high, _, _) =>
         {
@@ -160,7 +171,7 @@ public static class SpatialTransform
                 for (int x = 0; x < width; x++)
                 {
                     var point = map(x, y);
-                    output[y, x] = sampler.At(point.X, point.Y);
+                    output[top + y, left + x] = sampler.At(point.X, point.Y);
                 }
             }
             catch (Exception error)
