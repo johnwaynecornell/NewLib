@@ -277,6 +277,12 @@ Allocation failures are reported by the processing worker. Actual available
 RAM and existing documents still matter. The output document remains float
 straight RGBA, independently exportable under the existing overwrite policy.
 
+On wide windows the operation inspector is compact: Resize presents dimensions
+and shortcuts, the RGBA editor, and the preview side by side; CrossWave groups
+amplitude/period, phase/sampling and its preview. The inspector requests only the
+height of those rows and caps its content width on larger displays, leaving more
+space for the image. Narrow windows retain the stacked presentation.
+
 ### Resize Wayland/Windows interactive smoke
 
 - Build with the normal NewAge managed build. Pure managed numerical tests

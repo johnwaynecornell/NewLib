@@ -139,11 +139,10 @@ internal sealed class ImagePanel : ICrystalPanel
         float rowHeight = Math.Min(38, size.Height / 6);
         float footerHeight = Math.Min(62, size.Height / 5);
         float remainder = Math.Max(0, size.Height - headerHeight - 2 * rowHeight - footerHeight);
-        float inspectorHeight = Inspector.IsResize
-            ? Math.Min(size.Width < 700 ? 500 : 430, remainder * (size.Width < 700 ? .87f : .80f))
-            : Inspector.HasPreview
-            ? Math.Min(size.Width < 700 ? 420 : 360, remainder * (size.Width < 700 ? .78f : .65f))
-            : Math.Min(164, size.Height / 4);
+        // Allocate the active inspector's requested height, preserving viewport space.
+        // Small windows may compress the presentation rather than clipping its controls.
+        float inspectorHeight = Math.Min(Inspector.PreferredHeight(size.Width),
+            remainder * (Inspector.IsResize ? .87f : Inspector.HasPreview ? .78f : .65f));
         float bodyHeight = Math.Max(0, size.Height - headerHeight - 2 * rowHeight - footerHeight - inspectorHeight);
         float y = 0;
         Add(header, 0, y, size.Width, headerHeight);

@@ -102,7 +102,7 @@ internal sealed class OperationInspector : IDisposable
         linkError = null;
         preview = operation switch
         {
-            CrossWaveOperation wave => new CrossWavePreview(wave),
+            CrossWaveOperation wave => new CrossWavePreview(wave, renderer),
             ResizeOperation r => new ResizePreview(r, aspect, renderer),
             _ => null
         };
@@ -272,71 +272,137 @@ internal sealed class OperationInspector : IDisposable
     private static LayoutParticipant Fill(string name, Action<RectangleF> place) =>
         new((o, size, _) => [new(o, size, name)], (p, at) => place(new(at.X, at.Y, p.Size.Width, p.Size.Height)));
 
+    // The inspector asks for the space its active presentation needs, not a fixed
+    // fraction of a maximized window. The preview shares the control rows when wide.
+    private const float RowHeight = 26;
+    private const float MaximumContentWidth = 1240;
+    private const float CompactWidth = 1000;
+
+    private (int Columns, int Rows, bool Compact, bool SidePreview, float PreviewHeight) LayoutMetrics(float width, int count)
+    {
+        int columns = width >= 670 ? selectors.Length : 4;
+        int selectorRows = (selectors.Length + columns - 1) / columns;
+        bool compact = preview is not null && width >= CompactWidth && (IsResize || Selected is CrossWaveOperation);
+        bool sidePreview = preview is not null && width >= 700;
+        // Resize: four dimensions/choices, shortcuts, actions; RGBA: six rows.
+        // CrossWave: two groups of up to four rows, then actions.
+        int rows = compact ? (IsResize ? 6 : 5) : count + 1 + (IsResize ? 6 : 0);
+        return (columns, selectorRows + 1 + rows, compact, sidePreview,
+            preview is not null && !sidePreview ? 100 : 0);
+    }
+
+    internal float PreferredHeight(float width)
+    {
+        var metrics = LayoutMetrics(width, VisibleParameterCount);
+        return RowHeight * metrics.Rows + metrics.PreviewHeight;
+    }
+
     private IEnumerable<LayoutProposition> Suggest(LayoutParticipant owner, (float Width, float Height) size, LayoutOrientation orientation)
     {
         var slots = new List<LayoutSlot>();
-        float w = size.Width, h = size.Height;
+        // Keep fields and buttons within comfortable reach on very wide monitors.
+        float w = Math.Min(size.Width, MaximumContentWidth), h = size.Height;
+        float origin = (size.Width - w) / 2;
         var current = VisibleEditors().ToArray();
-        int columns = w >= 670 ? selectors.Length : 4;
-        int selectorRows = (selectors.Length + columns - 1) / columns;
-        bool sidePreview = preview is not null && w >= 700;
-        float previewHeight = preview is not null && !sidePreview ? Math.Min(110, h * (IsResize ? .18f : current.Length > 6 ? .20f : .28f)) : 0;
-        float row = Math.Min(30, Math.Max(0, h - previewHeight) /
-            (selectorRows + 2 + Math.Max(1, current.Length) + (IsResize ? 6 : 0)));
-        float y = 0;
+        var metrics = LayoutMetrics(w, current.Length);
+        int selectorRows = (selectors.Length + metrics.Columns - 1) / metrics.Columns;
+        float previewHeight = Math.Min(metrics.PreviewHeight, h * (IsResize ? .18f : .28f));
+        float row = Math.Min(RowHeight, Math.Max(0, h - previewHeight) / metrics.Rows);
         for (int i = 0; i < selectors.Length; i++)
         {
-            int line = i / columns;
-            int count = Math.Min(columns, selectors.Length - line * columns);
-            Add(selectors[i].Layout, (i % columns) * w / count, line * row, w / count - 2, row);
+            int line = i / metrics.Columns;
+            int count = Math.Min(metrics.Columns, selectors.Length - line * metrics.Columns);
+            Add(selectors[i].Layout, (i % metrics.Columns) * w / count, line * row, w / count - 2, row);
         }
-        y += row * selectorRows;
+        float y = row * selectorRows;
         Add(details, 4, y, w - 8, row);
         y += row;
         float contentTop = y;
-        float controlsWidth = sidePreview ? w * .60f : w;
-        foreach (var editor in current)
+
+        if (metrics.Compact)
+        {
+            // Independent columns, rather than a tall list. Keep related controls
+            // together even when an equality pair is unlocked.
+            float leftWidth = w * .34f, middleWidth = w * .36f;
+            if (IsResize)
+            {
+                var color = current.Single(e => e.Kind == ParameterEditorKind.Color);
+                foreach (var editor in current.Where(e => !ReferenceEquals(e, color)))
+                {
+                    AddEditor(editor, 0, y, leftWidth);
+                    y += row;
+                }
+                AddShortcuts(0, y, leftWidth);
+                AddEditor(color, leftWidth, contentTop, middleWidth);
+                AddActions(0, y + row, leftWidth);
+            }
+            else
+            {
+                var left = current.Where(e => LinkFor(e.Parameter) is not null).ToArray();
+                var middle = current.Where(e => LinkFor(e.Parameter) is null).ToArray();
+                for (int i = 0; i < left.Length; i++)
+                    AddEditor(left[i], 0, contentTop + i * row, leftWidth);
+                for (int i = 0; i < middle.Length; i++)
+                    AddEditor(middle[i], leftWidth, contentTop + i * row, middleWidth);
+                AddActions(0, contentTop + Math.Max(left.Length, middle.Length) * row, leftWidth + middleWidth);
+            }
+            float previewX = leftWidth + middleWidth;
+            Add(preview!.Layout, previewX + 4, contentTop, w - previewX - 8, h - contentTop);
+        }
+        else
+        {
+            float controlsWidth = metrics.SidePreview ? w * .60f : preview is null ? Math.Min(w, 620) : w;
+            foreach (var editor in current)
+            {
+                AddEditor(editor, 0, y, controlsWidth);
+                y += editor.Kind == ParameterEditorKind.Color ? 6 * row : row;
+            }
+            if (IsResize) { AddShortcuts(0, y, controlsWidth); y += row; }
+            AddActions(0, y, controlsWidth);
+            y += row;
+            if (preview is not null)
+            {
+                if (metrics.SidePreview) Add(preview.Layout, controlsWidth + 4, contentTop, w - controlsWidth - 8, h - contentTop);
+                else Add(preview.Layout, 4, y, w - 8, h - y);
+            }
+        }
+        yield return new(owner, size, "Operation inspector", orientation, slots);
+
+        void AddEditor(ParameterEditor editor, float x, float top, float width)
         {
             if (editor.Kind == ParameterEditorKind.Color)
             {
-                Add(editor.Label, 4, y, controlsWidth - 8, row);
-                y += row;
-                Add(editor.Layout, 4, y, controlsWidth - 8, 5 * row);
-                y += 5 * row;
-                continue;
+                Add(editor.Label, x + 4, top, width - 8, row);
+                Add(editor.Layout, x + 4, top + row, width - 8, 5 * row);
+                return;
             }
             var link = LinkFor(editor.Parameter);
             bool aspectToggle = IsResize && ReferenceEquals(editor.Parameter, resize.Width);
             bool showToggle = link is { } l && ReferenceEquals(editor.Parameter, l.Pair.First);
-            float toggleWidth = (showToggle || aspectToggle) ? Math.Min(32, controlsWidth / 7) : 0;
-            float labelWidth = controlsWidth * .53f;
-            Add(editor.Label, 4, y, labelWidth - 4, row);
-            Add(editor.Layout, labelWidth, y, controlsWidth - labelWidth - toggleWidth - 4, row);
-            if (showToggle) Add(link!.Value.Button.Layout, controlsWidth - toggleWidth, y, toggleWidth, row);
-            if (aspectToggle) Add(aspectButton.Layout, controlsWidth - toggleWidth, y, toggleWidth, row);
-            y += row;
+            float toggleWidth = (showToggle || aspectToggle) ? Math.Min(30, width / 7) : 0;
+            float labelWidth = width * .53f;
+            Add(editor.Label, x + 4, top, labelWidth - 4, row);
+            Add(editor.Layout, x + labelWidth, top, width - labelWidth - toggleWidth - 4, row);
+            if (showToggle) Add(link!.Value.Button.Layout, x + width - toggleWidth, top, toggleWidth, row);
+            if (aspectToggle) Add(aspectButton.Layout, x + width - toggleWidth, top, toggleWidth, row);
         }
-        if (IsResize)
+
+        void AddShortcuts(float x, float top, float width)
         {
             for (int i = 0; i < percentages.Length; i++)
-                Add(percentages[i].Layout, controlsWidth * i / percentages.Length, y, controlsWidth / percentages.Length - 2, row);
-            y += row;
+                Add(percentages[i].Layout, x + width * i / percentages.Length, top, width / percentages.Length - 2, row);
         }
-        if (current.Length == 0) y += row;
-        Add(reset.Layout, 4, y, Math.Min(140, controlsWidth / 2 - 4), row);
-        Add(apply.Layout, Math.Max(controlsWidth / 2, controlsWidth - 150), y, Math.Min(150, controlsWidth / 2), row);
-        y += row;
-        if (preview is not null)
+
+        void AddActions(float x, float top, float width)
         {
-            if (sidePreview) Add(preview.Layout, controlsWidth + 4, contentTop, w - controlsWidth - 8, h - contentTop);
-            else Add(preview.Layout, 4, y, w - 8, h - y);
+            Add(reset.Layout, x + 4, top, Math.Min(140, width / 2 - 4), row);
+            Add(apply.Layout, x + Math.Max(width / 2, width - 150), top, Math.Min(150, width / 2), row);
         }
-        yield return new(owner, size, "Operation inspector", orientation, slots);
 
         void Add(ILayoutParticipant layout, float x, float top, float width, float height)
         {
             if (width > 0 && height > 0 && layout.Suggest((width, height)).FirstOrDefault() is { } p)
-                slots.Add(new(p, (x, top)));
+                slots.Add(new(p, (origin + x, top)));
         }
     }
 

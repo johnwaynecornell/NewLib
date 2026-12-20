@@ -20,6 +20,7 @@ internal interface ICrystalOperationPreview : ICrystalInvalidation, IDisposable
 internal sealed class CrossWavePreview : ICrystalOperationPreview
 {
     private readonly CrossWaveOperation operation;
+    private readonly AnsiSkiaRenderer renderer;
     private RectangleF bounds;
     private float aspect = 1;
     private CrossWave mapping;
@@ -29,9 +30,10 @@ internal sealed class CrossWavePreview : ICrystalOperationPreview
     public event Action? LayoutChanged { add { } remove { } } // Always accepts the offered space.
     public event Action? RedrawRequested;
 
-    internal CrossWavePreview(CrossWaveOperation operation)
+    internal CrossWavePreview(CrossWaveOperation operation, AnsiSkiaRenderer renderer)
     {
         this.operation = operation;
+        this.renderer = renderer;
         mapping = operation.Parameters.All(p => p.Validate(p.UntypedValue) is null) ? operation.Mapping : new CrossWave();
         Layout = new LayoutParticipant((o, size, orientation) => [new(o, size, "CrossWave sampling grid", orientation)],
             (p, at) => bounds = new(at.X, at.Y, p.Size.Width, p.Size.Height));
@@ -62,7 +64,7 @@ internal sealed class CrossWavePreview : ICrystalOperationPreview
         canvas.ClipRect(area);
         using var paint = new SKPaint { IsAntialias = true, Color = Ion.Obsidian };
         canvas.DrawRoundRect(area, 3, 3, paint);
-        using var font = new SKFont(SKTypeface.Default, 11);
+        using var font = new SKFont(renderer.GetTypeface(Ion.Family), 11);
         paint.Color = Ion.Secondary;
         canvas.DrawText("Sampling grid · destination → source", area.Left + 5, area.Top + 13, font, paint);
         var available = new SKRect(area.Left + 5, area.Top + 18, area.Right - 5, area.Bottom - 5);
