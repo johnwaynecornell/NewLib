@@ -1,7 +1,6 @@
 using System.Drawing;
 using System.Globalization;
 using CrystalCatalystLibrary.net;
-using CrystalImageLab.Tabs;
 using CrystalLayout;
 using CrystalSkia.net;
 using SkiaSharp;

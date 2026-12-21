@@ -15,11 +15,11 @@ internal sealed class ColorParameterEditor : IDisposable
 {
     private readonly ColorChannels channels;
     private readonly CrystalTextEditor[] fields = new CrystalTextEditor[4];
-    private readonly ChannelSlider[] sliders = new ChannelSlider[4];
+    private readonly CrystalSlider[] sliders = new CrystalSlider[4];
     private readonly string?[] errors = new string?[4];
     private readonly LayoutParticipant[] fieldLayouts = new LayoutParticipant[4], labels = new LayoutParticipant[4];
     private readonly RectangleF[] labelBounds = new RectangleF[4];
-    private readonly CrystalImage glyph = new(IonLockGlyph.Create(false), ownsImage: true);
+    private readonly CrystalImage glyph = new(Ion.LockGlyph(false), ownsImage: true);
     private readonly CrystalButton link, named;
     private readonly CrystalText namedLabel, rgbLabel;
     private readonly AnsiSkiaRenderer renderer;
@@ -50,7 +50,8 @@ internal sealed class ColorParameterEditor : IDisposable
             Host.Bind(fieldLayouts[i], fields[i].OnDraw, fields[i], fields[i]);
             labels[i] = Fill("Channel name", r => labelBounds[index] = r);
             Host.Bind(labels[i], c => DrawLabel(c, index));
-            sliders[i] = new ChannelSlider(() => channels.Get(index), v => SetChannel(index, v), ChannelColor(index));
+            sliders[i] = new CrystalSlider(() => channels.Get(index), v => SetChannel(index, v), mode: CrystalSliderMode.Open)
+            { Style = new() { Accent = ChannelColor(index), Track = Ion.Border, Extended = Ion.Secondary, Focus = Ion.Cyan } };
             Host.Bind(sliders[i].Layout, sliders[i].OnDraw, sliders[i], sliders[i]);
         }
         swatch = Fill("Color swatch", r => swatchBounds = r);
@@ -121,7 +122,7 @@ internal sealed class ColorParameterEditor : IDisposable
             if (displayedLink != channels.Linked)
             {
                 displayedLink = channels.Linked;
-                glyph.Image = IonLockGlyph.Create(displayedLink);
+                glyph.Image = Ion.LockGlyph(displayedLink);
             }
         }
         finally { syncing = false; }
@@ -199,58 +200,7 @@ internal sealed class ColorParameterEditor : IDisposable
         channels.Dispose();
         Host.Dispose();
         foreach (var f in fields) f.Dispose();
+        foreach (var slider in sliders) slider.Dispose();
         link.Dispose(); glyph.Dispose(); rgbLabel.Dispose(); named.Dispose(); namedLabel.Dispose();
     }
-}
-
-internal sealed class ChannelSlider : ICrystalSkia, ICrystalInteractionTarget, ICrystalInvalidation
-{
-    private readonly Func<float> get;
-    private readonly Action<float> set;
-    private readonly SKColor color;
-    private bool dragging, focused;
-    public RectangleF Bounds { get; set; }
-    public ILayoutParticipant Layout { get; }
-    public event Action? RedrawRequested;
-    public event Action? LayoutChanged { add { } remove { } }
-
-    internal ChannelSlider(Func<float> get, Action<float> set, SKColor color)
-    {
-        this.get = get; this.set = set; this.color = color;
-        Layout = new LayoutParticipant((o, s, _) => [new(o, s, "Channel slider")],
-            (p, at) => Bounds = new(at.X, at.Y, p.Size.Width, p.Size.Height));
-    }
-    internal float DisplayValue => Math.Clamp(get(), 0, 1);
-    internal bool Extended => get() < 0 || get() > 1;
-    internal void Refresh() => RedrawRequested?.Invoke();
-    public void OnDraw(SKCanvas canvas)
-    {
-        if (Bounds.Width < 4 || Bounds.Height < 4) return;
-        float inset = Math.Min(6, Bounds.Width / 4), x = Bounds.Left + inset, w = Bounds.Width - 2 * inset;
-        float y = Bounds.Top + Bounds.Height / 2, knob = Math.Min(5, Bounds.Height / 3);
-        using var paint = new SKPaint { IsAntialias = true, Color = Ion.Border, StrokeWidth = 4, StrokeCap = SKStrokeCap.Round };
-        canvas.DrawLine(x, y, x + w, y, paint);
-        paint.Color = Extended ? Ion.Secondary : color;
-        canvas.DrawLine(x, y, x + w * DisplayValue, y, paint);
-        canvas.DrawCircle(x + w * DisplayValue, y, knob, paint);
-        if (focused) { paint.Style = SKPaintStyle.Stroke; paint.StrokeWidth = 1; paint.Color = Ion.Cyan; canvas.DrawRect(new SKRect(Bounds.Left, Bounds.Top, Bounds.Right, Bounds.Bottom), paint); }
-    }
-    private void Move(float x)
-    {
-        float inset = Math.Min(6, Bounds.Width / 4);
-        if (Bounds.Width > 2 * inset) set(Math.Clamp((x - inset) / (Bounds.Width - 2 * inset), 0, 1));
-    }
-    public void PointerDown(PointF p, CrystalMouseButton button) { if (button == CrystalMouseButton.Left) { dragging = true; Move(p.X); } }
-    public void PointerMove(PointF p) { if (dragging) Move(p.X); }
-    public void PointerUp(PointF p, CrystalMouseButton button) { if (dragging && button == CrystalMouseButton.Left) { dragging = false; Move(p.X); } }
-    public void CancelPointerCapture() => dragging = false;
-    public void SetFocus(bool value) { focused = value; Refresh(); }
-    public void KeyDown(KeyCode key, bool shift, bool control)
-    {
-        if (key == KeyCode.Left || key == KeyCode.Right) set(Math.Clamp(DisplayValue + (key == KeyCode.Left ? -.01f : .01f), 0, 1));
-        else if (key == KeyCode.Home) set(0);
-        else if (key == KeyCode.End) set(1);
-    }
-    public void TextInput(string text) { }
-    public void OnIdle(double timeSeconds) { }
 }

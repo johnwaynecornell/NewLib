@@ -7,6 +7,9 @@ namespace CrystalImageLab;
 
 internal static class Ion
 {
+    internal static SKImage LockGlyph(bool linked) =>
+        CrystalLockGlyph.CreateImage(linked, linked ? Cyan : Violet, Obsidian);
+
     internal static readonly SKColor Obsidian = SKColor.Parse("#10141C");
     internal static readonly SKColor Graphite = SKColor.Parse("#191F29");
     internal static readonly SKColor Cyan = SKColor.Parse("#58F6DD");

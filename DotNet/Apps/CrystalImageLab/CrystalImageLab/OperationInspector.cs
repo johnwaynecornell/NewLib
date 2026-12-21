@@ -75,7 +75,7 @@ internal sealed class OperationInspector : IDisposable
         foreach (var operation in operations)
             editors.Add(operation, operation.Parameters.Select(p => new ParameterEditor(this, p, createEditor,
                 presentationOverride?.Invoke(operation, p) ?? DefaultKind(p))).ToArray());
-        aspectGlyph = new CrystalImage(IonLockGlyph.Create(true), ownsImage: true);
+        aspectGlyph = new CrystalImage(Ion.LockGlyph(true), ownsImage: true);
         aspectButton = new CrystalButton(image: aspectGlyph) { Style = Ion.Button with { Padding = new SizeF(2, 2) } };
         aspectButton.Activated += _ => ToggleAspect();
         Host.Bind(aspectButton);
@@ -186,7 +186,7 @@ internal sealed class OperationInspector : IDisposable
     }
     private void AspectChanged()
     {
-        aspectGlyph.Image = IonLockGlyph.Create(aspect.IsLinked);
+        aspectGlyph.Image = Ion.LockGlyph(aspect.IsLinked);
         foreach (var e in editors[resize].Where(e => IsDimension(e.Parameter))) e.Synchronize();
         Update();
     }
@@ -209,7 +209,7 @@ internal sealed class OperationInspector : IDisposable
     private void AddLink(string name, IParameter first, IParameter second)
     {
         var pair = new LinkedParameterPair(name, first, second);
-        var glyph = new CrystalImage(IonLockGlyph.Create(true), ownsImage: true);
+        var glyph = new CrystalImage(Ion.LockGlyph(true), ownsImage: true);
         var button = new CrystalButton(image: glyph)
         {
             Style = Ion.Button with { Padding = new SizeF(2, 2) },
@@ -231,7 +231,7 @@ internal sealed class OperationInspector : IDisposable
     private void LinkChanged(LinkedParameterPair pair)
     {
         var link = links.Single(l => ReferenceEquals(l.Pair, pair));
-        link.Glyph.Image = IonLockGlyph.Create(pair.IsLinked);
+        link.Glyph.Image = Ion.LockGlyph(pair.IsLinked);
         foreach (var editor in editors.Values.SelectMany(e => e))
             if (ReferenceEquals(editor.Parameter, pair.First) || ReferenceEquals(editor.Parameter, pair.Second))
                 editor.Synchronize();
