@@ -78,7 +78,7 @@ public sealed class ResizePresentationTests
         var op = new ResizeOperation();
         using var channels = new ColorChannels(op.BorderColor);
         channels.Set(0, 2.5f);
-        var slider = new ChannelSlider(() => channels.Get(0), v => channels.Set(0, v), SKColors.Red)
+        using var slider = new CrystalSlider(() => channels.Get(0), v => channels.Set(0, v), mode: CrystalSliderMode.Open)
             { Bounds = new System.Drawing.RectangleF(0, 0, 112, 20) };
         Assert.True(slider.Extended);
         Assert.Equal(1, slider.DisplayValue);
