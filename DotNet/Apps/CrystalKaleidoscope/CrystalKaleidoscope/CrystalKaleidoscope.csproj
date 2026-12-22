@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <MyReferencePath>$(NewAge)\DotNet\Libs\lib\$(Configuration)\$(TargetFramework)</MyReferencePath>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="$(MyReferencePath)\Lightning.V1.dll" />
+    <Reference Include="$(MyReferencePath)\NewLib.dll" />
+    <Reference Include="$(MyReferencePath)\NewLib_Crystal.dll" />
+    <Reference Include="$(MyReferencePath)\JWCEssentials.net.dll" />
+    <Reference Include="$(MyReferencePath)\CrystalCatalystLibrary.net.dll" />
+    <Reference Include="$(MyReferencePath)\CrystalLayout.dll" />
+    <Reference Include="$(MyReferencePath)\AnsiEffectSniffer.dll" />
+    <Reference Include="$(MyReferencePath)\CrystalSkia.net.dll" />
+    <PackageReference Include="SkiaSharp" Version="[3.119.2,4.0.0)" />
+    <PackageReference Include="SkiaSharp.NativeAssets.Linux" Version="[3.119.2,4.0.0)" />
+    <PackageReference Include="SkiaSharp.NativeAssets.Win32" Version="[3.119.2,4.0.0)" />
+    <PackageReference Include="SkiaSharp.NativeAssets.macOS" Version="[3.119.2,4.0.0)" />
+    <PackageReference Include="Svg.Skia" Version="5.0.0" />
+    <InternalsVisibleTo Include="CrystalKaleidoscope.Tests" />
+  </ItemGroup>
+  <Target Name="StageLauncher" AfterTargets="Build" Condition="'$(NewAge)' != ''">
+    <Exec Command="bash NewAge_forward.sh &quot;$(MSBuildProjectName)&quot; &quot;$(NewAge)/bin/&quot; &quot;$(OutputPath)/&quot;" />
+  </Target>
+</Project>

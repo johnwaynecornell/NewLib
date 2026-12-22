@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <MyReferencePath>$(NewAge)\DotNet\Libs\lib\$(Configuration)\$(TargetFramework)</MyReferencePath>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../CrystalKaleidoscope/CrystalKaleidoscope.csproj" />
+    <Reference Include="$(MyReferencePath)\NewLib.dll" />
+    <Reference Include="$(MyReferencePath)\NewLib_Crystal.dll" />
+    <Reference Include="$(MyReferencePath)\Lightning.V1.dll" />
+    <Reference Include="$(MyReferencePath)\CrystalLayout.dll" />
+    <Reference Include="$(MyReferencePath)\CrystalSkia.net.dll" />
+    <Reference Include="$(MyReferencePath)\CrystalCatalystLibrary.net.dll" />
+    <Reference Include="$(MyReferencePath)\JWCEssentials.net.dll" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.6.0" />
+    <PackageReference Include="xunit" Version="2.4.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.4.5" PrivateAssets="all" />
+  </ItemGroup>
+</Project>
