@@ -14,19 +14,20 @@ Interpolate; captures retain that reference and its read-only FEisel. Capture
 is on the UI thread and execution is on a dedicated processing thread; no guarantee of an atomic cross-thread snapshot or
 of synchronized arbitrary external getters is made.
 
-OperationInspector is a separate Crystal presentation. A presentation
-selection delegate can override the default editor kind for an operation
-and parameter; Smooth uses IntegerStepper and Interpolate uses ActiveDocument.
-Default selection chooses permitted choices, numeric text or textual input.
-Adapters subscribe to ValueChanged and withdraw subscriptions on disposal;
-external changes and normalized results synchronize the editor, without
-rewriting valid partially typed numeric drafts unnecessarily. It discovers integer
-and floating values (invariant-culture text input), permitted choices (cycle
-button), bounds and units. Valid edits immediately update configuration;
-invalid text leaves the last valid value in place, displays feedback and
-disables Apply. Reset updates the typed values and editor drafts. Operation
-choices retain their independent configurations/drafts while switching.
-The UI observes explicit parameter notifications; external storage still requires Refresh.
+OperationInspector is a separate Crystal presentation and a consumer of
+[CrystalSkia's composable editor contract](https://github.com/johnwaynecornell/CrystalCatalystLibrary/blob/main/Project/CrystalCatalystLibrary.net/docs/CrystalParameterEditors.md).
+A composer-owned catalog supplies standard choices and scalar text, a named
+stepper for Smooth, and a parameter-specific active-document editor for
+Interpolate. Its label rows own arrangement, not editing behavior. Ion control
+construction is injected. Application link policies validate and assign
+through CrystalParameterWritePolicy, so reusable text editors do not bypass
+CrossWave equality or Resize dimension negotiation. Valid edits immediately
+update configuration; invalid drafts disable Apply. Explicit synchronization
+and external observed changes withdraw drafts; accepted numeric spelling is
+retained until a different value is observed. Reset remains an application
+command, distinct from reverting an editor draft. The operation choices retain
+independent configuration/drafts while switching. External storage still
+requires Parameter.Refresh.
 
 ## Linked presentations and previews
 
@@ -61,12 +62,8 @@ vector grid (two families of nine lines with 256 segments each) on the UI
 thread. It does not read or resample the working image or touch the worker
 snapshot. Operations without previews have no preview allocation.
 
-Potential future ICrystalParameterEditor design: provide an adapter's
-presentation/interaction, draft validation, synchronization and lifecycle;
-support author-created compound adapters and factory selection without
-adding presentation to semantic metadata. Linked editing might become a
-reusable typed bridge over multiple parameters. Generalize only after more
-consumers; do not migrate into CrystalSkia yet.
+The canonical ICrystalParameterEditor contract is now in CrystalSkia.
+Linked editing and preview policies remain application-local.
 
 ## Resize: proportional and composite presentations
 
@@ -100,7 +97,7 @@ slider projections clamp to [0,1], with the slider track grey when extended.
 Dragging/clicking or arrow/Home/End key gestures explicitly assign a bounded
 value; synchronization never writes back clamped data.
 
-`ColorParameterEditor` is a nested host under the inspector's adapter. Its
+`ColorParameterEditor` implements ICrystalParameterEditor in NewLib_Crystal; it is a nested host under the inspector's label row. Its
 swatch, text fields, sliders and lock glyph are presentation resources; none
 enter the binding namespace or snapshots. A named-color chooser takes an
 `Action<rgba_f>` callback, and adapts NewLib.HtmlColors to CrystalList logical
@@ -113,11 +110,11 @@ not a generalized property-grid or color-picker API.
 
 ### Promotion status
 
-Described parameters now live in JWCEssentials.net. CrystalTabs, CrystalSlider
-and CrystalLockGlyph live in CrystalSkia.net. This application retains the
-equality/proportional pairs, composite color and named-color adapters, inspector
-and preview contracts. They demonstrate different relations and share validation,
-source-of-truth and reentrancy principles; keep them separate until more concrete
-use cases establish a common contract. A future reusable editor interface should
-separate validation drafts, layout, binding, lifetime and specialized presentation
-selection without depending on image-specific types.
+Described parameters live in JWCEssentials.net. CrystalTabs, CrystalSlider,
+CrystalLockGlyph, ICrystalParameterEditor and the standard editor/provider
+offerings live in CrystalSkia.net. ColorParameterEditor, ColorChannels and
+NamedColorPalette now live in NewLib_Crystal. Ion supplies styling and owns the
+popup lifecycle. The equality/proportional pairs, active-document selection,
+inspector layout and operation previews remain application-local. Future
+member projection and factory designs should keep whole-value validation and
+notification semantics, avoiding independently stored child values.

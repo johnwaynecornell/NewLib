@@ -1,3 +1,4 @@
+using NewLib_Crystal;
 using System.Drawing;
 using System.Globalization;
 using CrystalCatalystLibrary.net;
@@ -72,9 +73,32 @@ internal sealed class OperationInspector : IDisposable
         var cross = operations.OfType<CrossWaveOperation>().Single();
         AddLink("Amplitude", cross.AmplitudeX, cross.AmplitudeY);
         AddLink("Period", cross.PeriodX, cross.PeriodY);
+        var options = new CrystalParameterEditorOptions(() =>
+        {
+            var field = createEditor();
+            field.Padding = new SizeF(5, 1);
+            return field;
+        }, renderer) { ButtonStyle = Ion.TabButton };
+        var catalog = new CrystalParameterEditors(options);
+        catalog.Register<rgba_f>(p => new ColorParameterEditor(p, renderer, createEditor, this.showPalette,
+            new ColorEditorStyle { Accent = Ion.Cyan, Alpha = Ion.Violet, Border = Ion.Border, Extended = Ion.Secondary,
+                GlyphBackground = Ion.Obsidian, Button = Ion.TabButton, LinkButton = Ion.Button }));
+        catalog.Register<int>(p => new CrystalTextParameterEditor(p, options, WritePolicy(p), step: 1), "stepper");
         foreach (var operation in operations)
-            editors.Add(operation, operation.Parameters.Select(p => new ParameterEditor(this, p, createEditor,
-                presentationOverride?.Invoke(operation, p) ?? DefaultKind(p))).ToArray());
+        {
+            var rows = new List<ParameterEditor>();
+            foreach (var p in operation.Parameters)
+            {
+                var kind = presentationOverride?.Invoke(operation, p) ?? DefaultKind(p);
+                if (kind == ParameterEditorKind.ActiveDocument)
+                    catalog.Register(p, v => new ActiveDocumentEditor(v, options, () => activeDocument, WritePolicy(v)));
+                else if (kind is ParameterEditorKind.Numeric or ParameterEditorKind.Text && (LinkFor(p) is not null || IsDimension(p)))
+                    catalog.Register(p, v => new CrystalTextParameterEditor(v, options, WritePolicy(v)));
+                ICrystalParameterEditor editor = catalog.Create(p, kind == ParameterEditorKind.IntegerStepper ? "stepper" : null);
+                rows.Add(new ParameterEditor(this, editor, kind));
+            }
+            editors.Add(operation, rows.ToArray());
+        }
         aspectGlyph = new CrystalImage(Ion.LockGlyph(true), ownsImage: true);
         aspectButton = new CrystalButton(image: aspectGlyph) { Style = Ion.Button with { Padding = new SizeF(2, 2) } };
         aspectButton.Activated += _ => ToggleAspect();
@@ -158,9 +182,7 @@ internal sealed class OperationInspector : IDisposable
     internal void ChooseNext(string id) => editors[Selected].Single(e => e.Parameter.Id == id).ChooseNext();
     internal bool TextInput(string value)
     {
-        if (IsResize && ColorEditor.TextInput(value)) return true;
-        var editor = VisibleEditors().FirstOrDefault(e => e.Field?.IsFocused == true);
-        if (editor?.Field is not { } field) return false;
+        if (Host.FocusedLeaf is not CrystalTextEditor field || field.IsReadOnly) return false;
         field.TextInput(value);
         return true;
     }
@@ -440,85 +462,50 @@ internal sealed class OperationInspector : IDisposable
         foreach (var (text, button) in buttons) { button.Dispose(); text.Dispose(); }
     }
 
+    private CrystalParameterWritePolicy WritePolicy(IParameter parameter) => new(value =>
+    {
+        var pair = LinkFor(parameter)?.Pair;
+        if (pair?.IsLinked == true) return pair.Validate(value);
+        return IsDimension(parameter) && value is int size
+            ? aspect.Validate(ReferenceEquals(parameter, resize.Width), size) : null;
+    }, value =>
+    {
+        linkError = null;
+        var pair = LinkFor(parameter)?.Pair;
+        if (IsDimension(parameter) && value is int size)
+            aspect.Edit(ReferenceEquals(parameter, resize.Width), size);
+        else if (pair?.IsLinked == true) pair.Set(value);
+        else parameter.UntypedValue = value;
+    });
+
+    // Inspector owns labels and layout policy, not editor implementation.
     private sealed class ParameterEditor : IDisposable
     {
         private readonly OperationInspector inspector;
-        private readonly CrystalText? choiceText;
-        private readonly CrystalButton? decrement, increment;
-        private bool updating;
+        private readonly ICrystalParameterEditor editor;
         private RectangleF labelBounds;
-        internal IParameter Parameter { get; }
+        internal IParameter Parameter => editor.Parameter;
         internal ParameterEditorKind Kind { get; }
-        internal CrystalTextEditor? Field { get; }
+        internal CrystalTextEditor? Field => (editor as CrystalTextParameterEditor)?.Field;
         internal ILayoutParticipant Label { get; }
-        internal ILayoutParticipant Layout { get; }
-        private string? error;
-        internal string? Error { get => Color?.Error ?? error; private set => error = value; }
-        internal ColorParameterEditor? Color { get; }
+        internal ILayoutParticipant Layout => editor.Host.Layout;
+        internal string? Error => editor.ValidationError;
+        internal ColorParameterEditor? Color => editor as ColorParameterEditor;
 
-        internal ParameterEditor(OperationInspector inspector, IParameter parameter, Func<CrystalTextEditor> createEditor, ParameterEditorKind kind)
+        internal ParameterEditor(OperationInspector inspector, ICrystalParameterEditor editor, ParameterEditorKind kind)
         {
             this.inspector = inspector;
-            Parameter = parameter;
+            this.editor = editor;
             Kind = kind;
             Label = Fill("Parameter label", r => labelBounds = r);
             inspector.Host.Bind(Label, DrawLabel);
-            if (kind == ParameterEditorKind.Color && parameter is Parameter<rgba_f> color)
-            {
-                Color = new(color, inspector.renderer, createEditor,
-                    inspector.Update,
-                    inspector.showPalette);
-                inspector.Host.Bind(Color.Host);
-                Layout = Color.Host.Layout;
-            }
-            else if (kind == ParameterEditorKind.Choice)
-            {
-                var choice = inspector.Button(Format(parameter.UntypedValue) + " ▸", ChooseNext);
-                choice.Enabled = !parameter.IsReadOnly;
-                choiceText = inspector.buttons[^1].Text;
-                Layout = choice.Layout;
-            }
-            else if (kind == ParameterEditorKind.ActiveDocument)
-            {
-                Layout = inspector.Button("Use active tab", CaptureActive).Layout;
-            }
-            else
-            {
-                Field = createEditor();
-                Field.Padding = new SizeF(5, 1);
-                Field.IsReadOnly = parameter.IsReadOnly;
-                var fieldLayout = Fill("Parameter value", r => Field.Bounds = r);
-                inspector.Host.Bind(fieldLayout, Field.OnDraw, Field, Field);
-                Field.Text = Format(parameter.UntypedValue);
-                Field.Changed += TextChanged;
-                if (kind == ParameterEditorKind.IntegerStepper)
-                {
-                    decrement = inspector.Button("−", () => Step(-1));
-                    increment = inspector.Button("+", () => Step(1));
-                    Layout = new LayoutParticipant((owner, size, orientation) =>
-                    {
-                        var slots = new List<LayoutSlot>();
-                        float button = Math.Min(32, size.Width / 4);
-                        Add(decrement.Layout, 0, button);
-                        Add(fieldLayout, button, size.Width - 2 * button);
-                        Add(increment.Layout, size.Width - button, button);
-                        return [new(owner, size, "Stepper", orientation, slots)];
-                        void Add(ILayoutParticipant layout, float x, float width)
-                        {
-                            if (width > 0 && size.Height > 0 && layout.Suggest((width, size.Height)).FirstOrDefault() is { } plan)
-                                slots.Add(new(plan, (x, 0)));
-                        }
-                    }, Arrange);
-                    UpdateStepButtons();
-                }
-                else Layout = fieldLayout;
-            }
-            Error = Parameter.Validate(Parameter.UntypedValue);
-            if (Color is null) Parameter.ValueChanged += ValueChanged;
+            inspector.Host.Bind(editor.Host);
+            editor.ValidationChanged += inspector.Update;
+            Parameter.ValueChanged += ValueChanged;
         }
 
+        private void ValueChanged(IParameter _) => inspector.Update();
         private static string Format(object? value) => Convert.ToString(value, CultureInfo.InvariantCulture) ?? "";
-
         private void DrawLabel(SKCanvas canvas)
         {
             var pair = inspector.LinkFor(Parameter)?.Pair;
@@ -528,128 +515,54 @@ internal sealed class OperationInspector : IDisposable
             else if (Parameter.Meta.Units is { } units) label += " (" + units + ")";
             if (Parameter.Meta.Range is { } range) label += $"  [{Format(range.Minimum)}–{Format(range.Maximum)}]";
             if (Kind == ParameterEditorKind.ActiveDocument)
-                label += ": " + (Parameter.UntypedValue as ImageDocument)?.Title.Replace('\n', ' ').Replace('\r', ' ');
-            if (Kind == ParameterEditorKind.ActiveDocument && Parameter.UntypedValue is null) label += "not captured";
+                label += ": " + ((Parameter.UntypedValue as ImageDocument)?.Title.Replace('\n', ' ').Replace('\r', ' ') ?? "not captured");
             inspector.DrawText(canvas, labelBounds, label, Ion.Foreground);
         }
 
-        internal void EditText(string text)
-        {
-            if (Field is null) throw new InvalidOperationException("Not a text parameter.");
-            Field.Text = text;
-        }
-
-        private void TextChanged()
-        {
-            if (updating) return;
-            string text = Field!.Text;
-            object? value = null;
-            if (Kind == ParameterEditorKind.Text && Parameter.Meta.ValueType == typeof(string)) value = text;
-            else if (Parameter.Meta.ValueType == typeof(int) && int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out int i))
-                value = i;
-            else if (Parameter.Meta.ValueType == typeof(float) && float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out float f))
-                value = f;
-            else if (Parameter.Meta.ValueType == typeof(double) && double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out double d))
-                value = d;
-            if (value is null)
-            {
-                Error = $"Enter a valid {Parameter.Meta.Name.ToLowerInvariant()}.";
-                inspector.Update();
-                return;
-            }
-            Commit(value, preserveDraft: true);
-        }
-
-        private void Commit(object? value, bool preserveDraft = false)
-        {
-            inspector.linkError = null;
-            var pair = inspector.LinkFor(Parameter)?.Pair;
-            bool dimension = inspector.IsDimension(Parameter);
-            Error = pair?.IsLinked == true ? pair.Validate(value) : Parameter.Validate(value);
-            if (Error is null && dimension && value is int size)
-                Error = inspector.aspect.Validate(ReferenceEquals(Parameter, inspector.resize.Width), size);
-            if (Error is null)
-            {
-                updating = true;
-                try
-                {
-                    if (dimension && value is int sizeValue)
-                        inspector.aspect.Edit(ReferenceEquals(Parameter, inspector.resize.Width), sizeValue);
-                    else if (pair?.IsLinked == true) pair.Set(value);
-                    else Parameter.UntypedValue = value;
-                    object? actual = Parameter.UntypedValue;
-                    if (!preserveDraft || !Equals(actual, value)) Synchronize();
-                }
-                catch (Exception error) { Error = error.Message; }
-                finally { updating = false; }
-            }
-            UpdateStepButtons();
-            inspector.Update();
-        }
-
-        private void ValueChanged(IParameter _)
-        {
-            if (updating) return;
-            Synchronize();
-            inspector.Update();
-        }
-
-        internal void Synchronize()
-        {
-            bool earlier = updating;
-            updating = true;
-            try
-            {
-                if (Color is not null) Color.Synchronize();
-                var actual = Parameter.UntypedValue;
-                Error = Parameter.Validate(actual);
-                if (Field is not null) Field.Text = Format(actual);
-                if (choiceText is not null) choiceText.Text = Format(actual) + " ▸";
-                UpdateStepButtons();
-            }
-            finally { updating = earlier; }
-        }
-
-        private void UpdateStepButtons()
-        {
-            if (decrement is null || increment is null || Parameter.UntypedValue is not int n) return;
-            decrement.Enabled = !Parameter.IsReadOnly && n > int.MinValue && Parameter.Validate(n - 1) is null;
-            increment.Enabled = !Parameter.IsReadOnly && n < int.MaxValue && Parameter.Validate(n + 1) is null;
-        }
-
-        internal void Step(int delta)
-        {
-            if (Kind != ParameterEditorKind.IntegerStepper || Parameter.UntypedValue is not int n)
-                throw new InvalidOperationException("Not an integer stepper.");
-            long next = (long)n + delta;
-            if (next is >= int.MinValue and <= int.MaxValue && Parameter.Validate((int)next) is null)
-                Commit((int)next);
-        }
-
-        internal void CaptureActive()
-        {
-            if (Kind != ParameterEditorKind.ActiveDocument) throw new InvalidOperationException("Not a document selector.");
-            if (inspector.activeDocument is not null) Commit(inspector.activeDocument);
-        }
-
-        internal void ChooseNext()
-        {
-            var choices = Parameter.Meta.PermittedValues ?? throw new InvalidOperationException("Not a choice parameter.");
-            int index = Array.FindIndex(choices.ToArray(), v => Equals(v, Parameter.UntypedValue));
-            Commit(choices[(index + 1) % choices.Count]);
-        }
-
+        internal void EditText(string text) => (Field ?? throw new InvalidOperationException("Not a text editor.")).Text = text;
+        internal void Step(int delta) => ((CrystalTextParameterEditor)editor).Step(delta);
+        internal void ChooseNext() => ((CrystalChoiceParameterEditor)editor).ChooseNext();
+        internal void CaptureActive() => ((ActiveDocumentEditor)editor).Capture();
+        internal void Synchronize() => editor.Synchronize();
         internal void Reset()
         {
-            Commit(Parameter.Meta.DefaultValue);
-            if (Error is null) Synchronize();
+            if (editor is CrystalParameterEditor standard) standard.TryCommit(Parameter.Meta.DefaultValue);
+            else if (Color is { } color) color.SetColor((rgba_f)Parameter.Meta.DefaultValue!);
+            else Parameter.Reset();
+            if (editor.ValidationError is null) editor.RevertDraft();
         }
-
         public void Dispose()
         {
+            editor.ValidationChanged -= inspector.Update;
             Parameter.ValueChanged -= ValueChanged;
-            Color?.Dispose();
-            if (Field is not null) { Field.Changed -= TextChanged; Field.Dispose(); }
+            editor.Dispose();
         }
+    }
+
+    // Application-specific offering: the semantic value is a document identity.
+    private sealed class ActiveDocumentEditor : CrystalParameterEditor
+    {
+        private readonly CrystalText label;
+        private readonly CrystalButton button;
+        private readonly Func<ImageDocument?> active;
+        internal ActiveDocumentEditor(IParameter parameter, CrystalParameterEditorOptions options,
+            Func<ImageDocument?> active, CrystalParameterWritePolicy policy)
+            : this(parameter, options, active, policy, new CrystalText("Use active tab", options.Renderer)) { }
+        private ActiveDocumentEditor(IParameter parameter, CrystalParameterEditorOptions options,
+            Func<ImageDocument?> active, CrystalParameterWritePolicy policy, CrystalText label)
+            : this(parameter, active, policy, label, new CrystalButton(label) { Style = options.ButtonStyle }) { }
+        private ActiveDocumentEditor(IParameter parameter, Func<ImageDocument?> active,
+            CrystalParameterWritePolicy policy, CrystalText label, CrystalButton button)
+            : base(parameter, new CrystalLayoutHost(button.Layout), policy)
+        {
+            this.label = label; this.button = button; this.active = active;
+            button.Enabled = !parameter.IsReadOnly;
+            button.Activated += _ => Capture();
+            Host.Bind(button);
+            Initialize();
+        }
+        internal void Capture() { if (active() is { } document) TryCommit(document); }
+        protected override void Present(object? actual, bool preserveDraft) { }
+        protected override void DisposePresentation() { button.Dispose(); label.Dispose(); }
     }
 }

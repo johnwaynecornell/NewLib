@@ -5,28 +5,33 @@ using CrystalSkia.net;
 using NewLib;
 using SkiaSharp;
 
-namespace CrystalImageLab;
+namespace NewLib_Crystal;
 
 /// <summary>Presentation-only adapter from HtmlColors to a scrollable CrystalList popup.
 /// A selection returns a whole RGBA value; the parameter itself knows nothing about popups.</summary>
-internal sealed class NamedColorPalette : ICrystalSkia, ICrystalInteractionTarget, ICrystalInvalidation, IDisposable
+public sealed class NamedColorPalette : ICrystalSkia, ICrystalInteractionTarget, ICrystalInvalidation, IDisposable
 {
     private readonly AnsiSkiaRenderer renderer;
-    private readonly CrystalPopupHost popup = new() { BackdropColor = Color.FromArgb(176, 0, 0, 0), BorderColor = Ion.ToColor(Ion.Cyan) };
+    private readonly CrystalPopupHost popup = new() { BackdropColor = Color.FromArgb(176, 0, 0, 0) };
+    private readonly SKColor accent, foreground;
     private readonly CrystalList list;
     private readonly CrystalListSelection selection = new();
     private readonly Dictionary<ICrystalListSelectable, rgba_f> values = new();
     private Action<rgba_f>? accept;
     private rgba_f? chosen;
     private RectangleF bounds;
-    internal bool Visible => popup.IsVisible;
+    public bool Visible => popup.IsVisible;
     public ILayoutParticipant Layout { get; }
     public event Action? LayoutChanged;
     public event Action? RedrawRequested;
 
-    internal NamedColorPalette(AnsiSkiaRenderer renderer)
+    public NamedColorPalette(AnsiSkiaRenderer renderer, CrystalListStyle? style = null, SKColor? foreground = null)
     {
         this.renderer = renderer;
+        var appearance = style ?? CrystalListStyle.Default;
+        accent = appearance.Current;
+        this.foreground = foreground ?? SKColors.White;
+        popup.BorderColor = Color.FromArgb(accent.Alpha, accent.Red, accent.Green, accent.Blue);
         var items = new CrystalListSource();
         foreach (string name in HtmlColors.Colors.Distinct().OrderBy(n => n, StringComparer.Ordinal))
         {
@@ -39,8 +44,7 @@ internal sealed class NamedColorPalette : ICrystalSkia, ICrystalInteractionTarge
             values.Add(item, color);
             items.Add(item);
         }
-        list = new(items) { Selection = selection, Style = CrystalListStyle.Default with
-            { Background = Ion.Graphite, Border = Ion.Cyan, Current = Ion.Cyan, Hover = Ion.Border } };
+        list = new(items) { Selection = selection, Style = appearance };
         list.RedrawRequested += Redraw;
         selection.SelectionChanged += SelectionChanged;
         popup.Closed += _ =>
@@ -53,7 +57,7 @@ internal sealed class NamedColorPalette : ICrystalSkia, ICrystalInteractionTarge
             (p, at) => Bounds = new(at.X, at.Y, p.Size.Width, p.Size.Height));
     }
 
-    internal void Show(Action<rgba_f> result)
+    public void Show(Action<rgba_f> result)
     {
         if (Visible) popup.Cancel();
         selection.ClearSelection(); chosen = null;
@@ -64,7 +68,7 @@ internal sealed class NamedColorPalette : ICrystalSkia, ICrystalInteractionTarge
         Redraw();
     }
 
-    internal void Cancel() => popup.Cancel();
+    public void Cancel() => popup.Cancel();
     private void SelectionChanged()
     {
         if (selection.Selections.FirstOrDefault() is { } item) chosen = values[item];
@@ -93,16 +97,16 @@ internal sealed class NamedColorPalette : ICrystalSkia, ICrystalInteractionTarge
     {
         if (!Visible) return;
         popup.OnDraw(canvas);
-        using var font = new SKFont(renderer.GetTypeface(Ion.Family), 13);
-        using var paint = new SKPaint { Color = Ion.Cyan, IsAntialias = true };
+        using var font = new SKFont(renderer.GetTypeface(renderer.FontFamily), 13);
+        using var paint = new SKPaint { Color = accent, IsAntialias = true };
         canvas.DrawText("Named colors · click or Space · Esc to cancel", popup.Bounds.Left, popup.Bounds.Top - 5, font, paint);
     }
 
     private void DrawRow(SKCanvas canvas, RectangleF r, string name, rgba_f color)
     {
         ColorParameterEditor.DrawSwatch(canvas, new(r.Left + 4, r.Top + 3, r.Left + Math.Min(42, r.Width / 3), r.Bottom - 3), color);
-        using var font = new SKFont(renderer.GetTypeface(Ion.Family), 13);
-        using var paint = new SKPaint { Color = Ion.Foreground, IsAntialias = true };
+        using var font = new SKFont(renderer.GetTypeface(renderer.FontFamily), 13);
+        using var paint = new SKPaint { Color = foreground, IsAntialias = true };
         canvas.DrawText(name, r.Left + Math.Min(50, r.Width / 3 + 8), r.Top + r.Height / 2 + 5, font, paint);
     }
 
