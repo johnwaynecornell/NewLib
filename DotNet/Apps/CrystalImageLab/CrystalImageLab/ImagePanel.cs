@@ -1,3 +1,4 @@
+using NewLib_Crystal;
 using System.Drawing;
 using System.Text;
 using CrystalCatalystLibrary.net;
@@ -39,7 +40,7 @@ internal sealed class ImagePanel : ICrystalPanel
     public ImagePanel(CrystalPanelServices services, string? initialPath, int workers = 0)
     {
         requestClose = services.RequestClose;
-        palette = new(renderer);
+        palette = new(renderer, CrystalListStyle.Default with { Background = Ion.Graphite, Border = Ion.Cyan, Current = Ion.Cyan, Hover = Ion.Border }, Ion.Foreground);
         input = CreateEditor(services);
         output = CreateEditor(services);
         openLabel = new("Open", renderer);

@@ -2,7 +2,7 @@
 
 [Upgrade notice · Infrastructure promotion](NOTICE.20261221.InfrastructurePromotion.md) — coordinated managed rebuild.
 
-[CrystalImageLab](DotNet/Apps/CrystalImageLab/README.md) now consumes the promoted controls and binding types.
+[CrystalImageLab](DotNet/Apps/CrystalImageLab/README.md) now consumes the promoted controls, binding types and [RGBA parameter editor](DotNet/Libs/NewLib/NewLib_Crystal/ColorParameterEditors.md).
 
 NewLib is a family of .NET 10 libraries that provide mathematical primitives, image-buffer management, a low-level utility substrate, and an OpenGL rendering layer, all targeting the NewAge workspace ecosystem.
 

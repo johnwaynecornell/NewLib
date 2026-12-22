@@ -1,30 +1,30 @@
 using JWCEssentials.net.Binding;
 using NewLib;
 
-namespace CrystalImageLab;
+namespace NewLib_Crystal;
 
 /// <summary>Channels are projections of one composite parameter; one assignment per gesture.
 /// External unequal RGB changes withdraw a link rather than reenter its notification.</summary>
-internal sealed class ColorChannels : IDisposable
+public sealed class ColorChannels : IDisposable
 {
     private readonly Parameter<rgba_f> parameter;
     private bool writing;
-    internal bool Linked { get; private set; }
-    internal event Action? Changed;
-    internal rgba_f Value => parameter.Value;
+    public bool Linked { get; private set; }
+    public event Action? Changed;
+    public rgba_f Value => parameter.Value;
 
-    internal ColorChannels(Parameter<rgba_f> parameter)
+    public ColorChannels(Parameter<rgba_f> parameter)
     {
         this.parameter = parameter;
         parameter.ValueChanged += ExternalChange;
     }
 
-    internal float Get(int channel) => channel switch
+    public float Get(int channel) => channel switch
     {
         0 => Value.r, 1 => Value.g, 2 => Value.b, 3 => Value.a, _ => throw new ArgumentOutOfRangeException(nameof(channel))
     };
 
-    internal void Set(int channel, float value)
+    public void Set(int channel, float value)
     {
         if ((uint)channel >= 4) throw new ArgumentOutOfRangeException(nameof(channel));
         if (!float.IsFinite(value)) throw new ArgumentException("Expected finite color channel.");
@@ -41,7 +41,7 @@ internal sealed class ColorChannels : IDisposable
         Write(c);
     }
 
-    internal void SetLinked(bool value)
+    public void SetLinked(bool value)
     {
         if (value == Linked) return;
         if (value)
@@ -55,7 +55,7 @@ internal sealed class ColorChannels : IDisposable
     }
 
     // Named colors are complete RGBA presets. A non-grey preset withdraws RGB equality.
-    internal void SetColor(rgba_f color) => Write(color);
+    public void SetColor(rgba_f color) => Write(color);
 
     private void Write(rgba_f color)
     {

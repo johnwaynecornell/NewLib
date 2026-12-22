@@ -12,7 +12,7 @@ NewLib is designed for interoperability and performance, utilizing pinned memory
 
 - **NewAge**: The broader workspace and ecosystem where NewLib is used for advanced graphics and image processing applications.
 - **JWCEssentials**: A sibling library providing core utilities that NewLib may depend on or complement.
-- **NewLib_Crystal**: An integration layer (located in this repository) that bridges NewLib with SkiaSharp and the CrystalCatalyst library.
+- **NewLib_Crystal**: An integration layer (located in this repository) that bridges NewLib with SkiaSharp and the CrystalCatalyst library, including the [RGBA parameter editor and named colors](NewLib_Crystal/ColorParameterEditors.md).
 
 ## Key Features
 

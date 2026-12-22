@@ -1,3 +1,5 @@
+using NewLib_Crystal;
+using JWCEssentials.net.Binding;
 using CrystalImageLab.Operations;
 using CrystalSkia.net;
 using CrystalCatalystLibrary.net;
@@ -70,6 +72,50 @@ public sealed class ResizePresentationTests
         Assert.Equal((rgba_f)HtmlColors.GetColor("RebeccaPurple"), op.BorderColor.Value);
         color.Dispose();
         op.BorderColor.Value = default;
+    }
+
+    [Fact]
+    public void PromotedColorEditorHonorsNormalizationAndLifecycle()
+    {
+        rgba_f storage = new(1, 2, 3, .5f);
+        int writes = 0;
+        var p = new Parameter<rgba_f>("color", new("Color", "", storage), () => storage, v =>
+        {
+            writes++;
+            storage = new(v.r, v.g, v.b, MathF.Round(v.a * 4) / 4);
+        });
+        var renderer = new AnsiSkiaRenderer();
+        var editor = new ColorParameterEditor(p, renderer,
+            () => new CrystalTextEditor(System.Drawing.RectangleF.Empty, renderer));
+        ICrystalParameterEditor contract = editor;
+        Assert.Same(p, contract.Parameter);
+        editor.EditText(3, "0.32");
+        Assert.Equal(.25f, storage.a);
+        Assert.Equal("0.25", editor.Text(3));
+        editor.EditText(0, "-");
+        Assert.NotNull(contract.ValidationError);
+        contract.RevertDraft();
+        Assert.Equal("1", editor.Text(0));
+        Assert.Equal(1, writes);
+        editor.SliderMode = CrystalSliderMode.Bounded;
+        Assert.Equal(3, storage.b);
+        Assert.Equal(1,writes);
+        editor.SliderMode = CrystalSliderMode.Open;
+        contract.Enabled = false;
+        editor.SetColor(default);
+        Assert.Equal(1,writes);
+        contract.Dispose();
+        editor.SetColor(default); // A delayed palette callback must not write to a disposed editor.
+        p.Value = new(3,2,1,.75f);
+        Assert.Equal(2,writes);
+
+        var readOnly = new Parameter<rgba_f>("read-only", new("Read-only", "", storage), () => storage);
+        using var ro = new ColorParameterEditor(readOnly, renderer,
+            () => new CrystalTextEditor(System.Drawing.RectangleF.Empty, renderer));
+        ro.EditText(0,"4");
+        ro.SetChannel(1,9);
+        Assert.Equal(3,storage.r);
+        Assert.Equal(2,storage.g);
     }
 
     [Fact]

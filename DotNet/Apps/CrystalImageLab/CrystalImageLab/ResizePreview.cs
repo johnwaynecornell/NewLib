@@ -1,3 +1,4 @@
+using NewLib_Crystal;
 using System.Drawing;
 using CrystalImageLab.Operations;
 using CrystalLayout;
