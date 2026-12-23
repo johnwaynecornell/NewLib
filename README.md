@@ -1,5 +1,7 @@
 # NewLib
 
+[New · CrystalKaleidoscope — Living Light](NOTICE.20261223.CrystalKaleidoscope.md) — an interactive generative art instrument.
+
 [Upgrade notice · Infrastructure promotion](NOTICE.20261221.InfrastructurePromotion.md) — coordinated managed rebuild.
 
 [CrystalImageLab](DotNet/Apps/CrystalImageLab/README.md) now consumes the promoted controls, binding types and [RGBA parameter editor](DotNet/Libs/NewLib/NewLib_Crystal/ColorParameterEditors.md).
@@ -9,6 +11,8 @@ NewLib is a family of .NET 10 libraries that provide mathematical primitives, im
 ---
 
 ## Applications
+
+- [CrystalKaleidoscope](DotNet/Apps/CrystalKaleidoscope/README.md) — a living, interactive generative art instrument built on the promoted Crystal editors.
 
 - [CrystalImageLab](DotNet/Apps/CrystalImageLab/README.md) — a Crystal-based
   floating-point image workspace (Ion theme). See the

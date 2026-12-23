@@ -8,6 +8,10 @@
     {
       "id": "CrystalImageLab.Tests",
       "project": "DotNet/Apps/CrystalImageLab/CrystalImageLab.Tests/CrystalImageLab.Tests.csproj"
+    },
+    {
+      "id": "CrystalKaleidoscope.Tests",
+      "project": "DotNet/Apps/CrystalKaleidoscope/CrystalKaleidoscope.Tests/CrystalKaleidoscope.Tests.csproj"
     }
   ],
   "exclusions": {
