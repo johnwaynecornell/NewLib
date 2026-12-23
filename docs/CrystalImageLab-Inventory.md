@@ -177,3 +177,16 @@ See [SpatialSampling.md](SpatialSampling.md#resize-pixel-edge-geometry-and-resam
 The app exercises proportional dimension linkage, composite finite RGBA fields
 with bounded display sliders, HtmlColors palette popup, and shared-geometry
 preview; all remain experimental application-local presentation infrastructure.
+
+
+## Artistic vector geometry (Skia PathAdapter milestone)
+
+NewLib_Crystal now offers `NewLib_Skia.SkiaPathAdapter.Convert(SKPath)` for
+font outlines, SVG paths and procedural shapes. Core PathAdapter expansion
+handles coincident-endpoint excursions at output scale, and Compute prepares
+primitive geometry once per field while retaining Lightning slicing and
+directed-edge sign semantics. Native Skia fill classification is distinct
+from the nearest-edge sign. A headless specimen applies Palette interpolation
+and straight-alpha composition to FEisel without modifying CrystalImageLab.
+See [Skia PathAdapter interoperability](../DotNet/Libs/NewLib/NewLib_Crystal/SkiaPathAdapter.md)
+for usage, generated art, performance and limitations.

@@ -136,7 +136,7 @@ Key areas:
 | Image buffer (Eisel) | `Eisel` (base), `BEisel` (byte), `SEisel` (short), `FEisel` (float), `DEisel` (double), `HSVEisel` |
 | Color definitions | `Colors`, `HTMLColors` (147 named HTML colors) |
 | Color model | `Palette`, `rgba_fixed`, `AlphaMode` |
-| Paths and curves | `PathAdapter` (lines, circles, Bézier; nearest-point query, rasterization) |
+| Paths and curves | `PathAdapter` (lines, circles, Bézier; nearest-point query, rasterization); [Skia path and font outline bridge](DotNet/Libs/NewLib/NewLib_Crystal/SkiaPathAdapter.md) |
 | Signal processing | `Fir` (FIR filter, multiple window functions) |
 | Math utilities | `Numeric` (clamp, lerp, PRNG, inverse factorial table), `Nth` (N-D linear interpolation), `Complex_f/d`, `Spline_Vec3D_d` |
 | Code / text generation | `TabWriter`, `TreeWriter`, `CodeWriter` |
