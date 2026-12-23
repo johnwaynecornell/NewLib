@@ -87,80 +87,107 @@ namespace NewLib
             last =  new Pnt2D_d(0,0);
         }
 
-        struct expandEntry
-        {
-            public Pnt2D_d A;
-            public double Index;
-
-            public expandEntry(Pnt2D_d A, double Index)
-            {
-                this.A = A;
-                this.Index = Index;
-            }
-        }
-
+        /// <summary>
+        /// Replaces curves with directed line segments. Detail is measured in output
+        /// coordinates and bounds both each curve chord and the control hull's
+        /// distance from that chord. Straight primitives are retained unchanged.
+        /// </summary>
+        /// <remarks>Returns this when no curves exist. Changing outputMatrix after
+        /// expansion can invalidate the approximation tolerance.</remarks>
         public PathAdapter Expand(double detail)
         {
+            if (!double.IsFinite(detail) || detail <= 0)
+                throw new ArgumentOutOfRangeException(nameof(detail));
             if (!containsCurve) return this;
-            
-            PathAdapter R = new PathAdapter();
-            R.inputMatrix = Mat2D_d.Identity;
-            R.outputMatrix = outputMatrix;
 
-            Mat2D_d reverse_output = outputMatrix.Inverse();
-
-            List<Pnt2D_d> curve = null;
-            
-            for (int _i = 0; _i < pathIndex; _i++)
+            PathAdapter result = new PathAdapter { outputMatrix = outputMatrix,
+                inputMatrix = inputMatrix, last = last };
+            List<Pnt2D_d>? curve = null;
+            for (int i = 0; i < pathIndex; i++)
             {
-                dPathEntry E = path[_i];
-                if (E.type < dPathEntry.EType.BezierBegin)
+                var entry = path[i];
+                switch (entry.type)
                 {
-                    if (curve != null) throw new Exception("malformed path data");
-                    R.AboutToAdd();
-                    R.path[R.pathIndex] = E;
-                    R.pathIndex++;
-                } else if (E.type == dPathEntry.EType.BezierBegin)
-                {
-                    curve = new List<Pnt2D_d>();
-                    curve.Add(E.A);
-                } else if (E.type == dPathEntry.EType.BezierControl)
-                {
-                    curve.Add(E.A);
-                } else if (E.type == dPathEntry.EType.BezierEnd)
-                {
-                    curve.Add(E.A);
-                    Pnt2D_d[] points = curve.ToArray();
-
-                    int eIndex = 0;
-                    List<expandEntry> e = new List<expandEntry>();
-                    
-                    e.Insert(0, new expandEntry(outputMatrix * Pnt2D_d.bezier(points, 0.0), 0.0));
-                    e.Insert(1, new expandEntry(outputMatrix * Pnt2D_d.bezier(points, 1.0), 1.0));
-
-                    while (eIndex < e.Count - 1)
-                    {
-                        double d = (e[eIndex].A - e[eIndex + 1].A).length;
-                        if (d > detail)
+                    case dPathEntry.EType.Line:
+                    case dPathEntry.EType.Circle:
+                        if (curve != null) throw new InvalidOperationException("Malformed curve.");
+                        result.AboutToAdd();
+                        result.path[result.pathIndex++] = entry;
+                        break;
+                    case dPathEntry.EType.BezierBegin:
+                        if (curve != null) throw new InvalidOperationException("Malformed curve.");
+                        curve = new List<Pnt2D_d> { entry.A };
+                        break;
+                    case dPathEntry.EType.BezierControl:
+                    case dPathEntry.EType.BezierEnd:
+                        if (curve == null) throw new InvalidOperationException("Malformed curve.");
+                        curve.Add(entry.A);
+                        if (entry.type == dPathEntry.EType.BezierEnd)
                         {
-                            double q = (e[eIndex].Index + e[eIndex + 1].Index) / 2.0;
-                            
-                            e.Insert(eIndex+1, new expandEntry(outputMatrix *Pnt2D_d.bezier(points, q), q));
+                            int budget = 1 << 20;
+                            ExpandCurve(curve.ToArray(), 0, ref budget);
+                            curve = null;
                         }
-                        else eIndex++;
-                    }
-                    
-                    R.MoveTo(reverse_output * e[0].A);
-                    int i;
-                    
-                    for (i=1; i<e.Count; i++) R.LineTo(reverse_output * e[i].A);
-                    curve = null;
+                        break;
+                    default:
+                        throw new InvalidOperationException("Unknown path primitive.");
                 }
             }
-            R.inputMatrix = inputMatrix;
-            return R;
+            if (curve != null) throw new InvalidOperationException("Unterminated curve.");
+            return result;
+
+            void ExpandCurve(Pnt2D_d[] points, int depth, ref int budget)
+            {
+                var a = outputMatrix * points[0];
+                var b = outputMatrix * points[^1];
+                double dx = b.x - a.x, dy = b.y - a.y;
+                double length = Math.Sqrt(dx * dx + dy * dy);
+                if (!double.IsFinite(length))
+                    throw new InvalidOperationException("Non-finite curve geometry.");
+                bool flat = length <= detail;
+                for (int i = 1; i < points.Length - 1; i++)
+                {
+                    var p = outputMatrix * points[i];
+                    double x = p.x - a.x, y = p.y - a.y;
+                    if (!double.IsFinite(x) || !double.IsFinite(y))
+                        throw new InvalidOperationException("Non-finite curve geometry.");
+                    // Distance to the finite segment, not its infinite supporting line.
+                    double along = length == 0 ? 0 :
+                        Math.Clamp(x * (dx / length) + y * (dy / length), 0, length);
+                    double ex = length == 0 ? x : x - along * (dx / length);
+                    double ey = length == 0 ? y : y - along * (dy / length);
+                    flat &= Math.Sqrt(ex * ex + ey * ey) <= detail;
+                }
+                if (flat)
+                {
+                    if (--budget < 0) throw new InvalidOperationException("Curve expansion segment limit exceeded.");
+                    result.AboutToAdd();
+                    result.path[result.pathIndex++] = new dPathEntry(points[0], points[^1],
+                        0, false, false, IntPtr.Zero);
+                    return;
+                }
+                if (depth >= 24) throw new InvalidOperationException("Curve expansion depth limit exceeded.");
+
+                // de Casteljau subdivision in storage coordinates. No inverse matrix
+                // is needed, including for singular output transforms.
+                int n = points.Length;
+                var left = new Pnt2D_d[n];
+                var right = new Pnt2D_d[n];
+                left[0] = points[0];
+                right[n - 1] = points[n - 1];
+                for (int k = 1; k < n; k++)
+                {
+                    for (int j = 0; j < n - k; j++)
+                        points[j] = new Pnt2D_d(points[j].x * .5 + points[j + 1].x * .5,
+                            points[j].y * .5 + points[j + 1].y * .5);
+                    left[k] = points[0];
+                    right[n - k - 1] = points[n - k - 1];
+                }
+                ExpandCurve(left, depth + 1, ref budget);
+                ExpandCurve(right, depth + 1, ref budget);
+            }
         }
-        
+
         public  PathAdapter(PrimativeIO IO)
         {
             PathAdapter Q = this;
@@ -173,6 +200,8 @@ namespace NewLib
                 Q.path = (NewLib.PathAdapter.dPathEntry[])IO.Read(typeof(NewLib.PathAdapter.dPathEntry[]));
                 Q.pathIndex = (System.Int32)IO.Read(typeof(System.Int32));
                 Q.pathMax = (System.Int32)IO.Read(typeof(System.Int32));
+                for (int i = 0; i < Q.pathIndex; i++)
+                    Q.containsCurve |= Q.path[i].type >= dPathEntry.EType.BezierBegin;
             } else if (ver == 1)
             {
                 Q.inputMatrix = (NewLib.Mat2D_d)IO.Read(typeof(NewLib.Mat2D_d));
@@ -204,6 +233,7 @@ namespace NewLib
         public void ClearPath()
         {
             _preservePath = 0;
+            containsCurve = false;
             pathIndex = 0;
 
             last =  new Pnt2D_d(0,0);
@@ -220,9 +250,9 @@ namespace NewLib
         {
             if (pathIndex >= pathMax)
             {
-                int newSize = pathMax;
+                int newSize = Math.Max(1024, checked(pathMax * 2));
 
-                while (pathIndex >= newSize) newSize += 1024;
+                while (pathIndex >= newSize) newSize = checked(newSize * 2);
                 
                 dPathEntry [] _path = new dPathEntry[newSize];
 
@@ -412,8 +442,11 @@ namespace NewLib
 
         public bool containsCurve = false;
 
+        /// <summary>Nearest directed primitive. Expand Béziers before querying.
+        /// The sign is local to the winning edge, not a fill-rule classification.</summary>
         public dpdata Nearest(Pnt2D_d interest)
         {
+            if (containsCurve) throw new InvalidOperationException("Expand curves before nearest-path queries.");
             double x = interest.x;
             double y = interest.y;
 
@@ -514,6 +547,8 @@ namespace NewLib
 
         public dpdata[,] Compute(int Width, int Height)
         {
+            // Check before dispatch: Lightning workers must not encounter this error.
+            if (containsCurve) throw new InvalidOperationException("Expand curves before field computation.");
             dpdata[,] ret = new dpdata[Height,Width];
             
             _Threading.Batch.Distribute((long low, long high, _Threading.Batch.Entry entry, object? dta) =>
@@ -532,6 +567,35 @@ namespace NewLib
             return ret;
         }
         
+        /// <summary>Conservative bounds in output coordinates, including curve
+        /// control points and the legacy transformed circle radius. Empty paths
+        /// retain the same infinity sentinel as BoundingBox.</summary>
+        public void OutputBoundingBox(out Pnt2D_d topLeft, out Pnt2D_d bottomRight)
+        {
+            double minX = double.PositiveInfinity, minY = double.PositiveInfinity;
+            double maxX = double.NegativeInfinity, maxY = double.NegativeInfinity;
+            for (int i = 0; i < pathIndex; i++)
+            {
+                var e = path[i];
+                var a = outputMatrix * e.A;
+                var b = outputMatrix * e.B;
+                if (e.type == dPathEntry.EType.Circle)
+                {
+                    double r = (outputMatrix * new Vec2D_d(e.r, e.r)).length;
+                    Include(new Pnt2D_d(a.x - r, a.y - r));
+                    Include(new Pnt2D_d(a.x + r, a.y + r));
+                }
+                else { Include(a); Include(b); }
+            }
+            topLeft = new Pnt2D_d(minX, minY);
+            bottomRight = new Pnt2D_d(maxX, maxY);
+            void Include(Pnt2D_d p)
+            {
+                minX = Math.Min(minX, p.x); minY = Math.Min(minY, p.y);
+                maxX = Math.Max(maxX, p.x); maxY = Math.Max(maxY, p.y);
+            }
+        }
+
         public void BoundingBox(out Pnt2D_d topLeft, out Pnt2D_d bottomRight)
         {
             topLeft.x = topLeft.y = double.PositiveInfinity;
