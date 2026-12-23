@@ -377,7 +377,7 @@ namespace NewLib
             BezierEnd(points[i]);
         }
         
-        void pathApply(double v, double _x, ref dpdata d, int i, double __x, double __y)
+        static void pathApply(double v, double _x, ref dpdata d, int i, double __x, double __y)
         {
             if (Math.Abs(Math.Abs(v) - Math.Abs(d.mv)) < .00001)
             {
@@ -442,98 +442,76 @@ namespace NewLib
 
         public bool containsCurve = false;
 
+        // Immutable per-scan geometry. Prepare once for a field, rather than
+        // transforming each primitive and evaluating its angle for every pixel.
+        private readonly struct PreparedPrimitive
+        {
+            readonly double x, y, cs, sn, length, radius;
+            readonly bool line, invert;
+
+            public PreparedPrimitive(dPathEntry entry, Mat2D_d matrix)
+            {
+                var a = matrix * entry.A;
+                x = a.x; y = a.y;
+                line = entry.type == dPathEntry.EType.Line;
+                invert = entry.invert;
+                cs = sn = length = radius = 0;
+                if (line)
+                {
+                    var b = matrix * entry.B;
+                    double xd = b.x - x, yd = b.y - y;
+                    double th = -Math.Atan2(yd, xd);
+                    if (th < 0) th += Math.PI * 2;
+                    cs = Math.Cos(th);
+                    sn = Math.Sin(th);
+                    length = Math.Sqrt(xd * xd + yd * yd);
+                }
+                else
+                    radius = (matrix * new Vec2D_d(entry.r, entry.r)).length;
+            }
+
+            public void Apply(double px, double py, ref dpdata d, int i)
+            {
+                double xx = px - x, yy = py - y;
+                if (line)
+                {
+                    // Preserve the original rotation, endpoint and tie semantics.
+                    double localX = xx * cs - yy * sn;
+                    double localY = yy * cs + xx * sn;
+                    double overshoot = localX;
+                    if (overshoot >= 0 && overshoot <= length)
+                        overshoot = 0;
+                    else if (overshoot > length)
+                        overshoot -= length;
+
+                    double v = overshoot == 0 ? Math.Abs(localY) :
+                        Math.Sqrt(overshoot * overshoot + localY * localY);
+                    if (localY < 0) v *= -1;
+                    if (overshoot < 0) localX = 0;
+                    if (overshoot > 0) localX = length;
+                    pathApply(v, overshoot, ref d, i, localX, localY);
+                }
+                else
+                {
+                    double v = (radius - Math.Sqrt(xx * xx + yy * yy)) * (invert ? -1 : 1);
+                    pathApply(v, 0, ref d, i, 0, 0);
+                }
+            }
+        }
+
+        static dpdata EmptyNearest() => new dpdata { mv = double.PositiveInfinity, i = -1 };
+
         /// <summary>Nearest directed primitive. Expand Béziers before querying.
         /// The sign is local to the winning edge, not a fill-rule classification.</summary>
         public dpdata Nearest(Pnt2D_d interest)
         {
             if (containsCurve) throw new InvalidOperationException("Expand curves before nearest-path queries.");
-            double x = interest.x;
-            double y = interest.y;
-
-            dpdata d = new dpdata();
-            d.mv = Double.PositiveInfinity;
-            d.i = -1;
-            
+            var d = EmptyNearest();
             for (int i = 0; i < pathIndex; i++)
-            {
-                dPathEntry pe = path[i];
-
-                Pnt2D_d A = outputMatrix * pe.A;
-                Pnt2D_d B = outputMatrix * pe.B;
-
-                if (pe.type == dPathEntry.EType.Line)
-                {
-                    double x1 = A.x;
-                    double y1 = A.y;
-
-                    double xd = B.x - x1;
-                    double yd = B.y - y1;
-
-                    double th = -Math.Atan2(yd, xd);
-
-                    if (th < 0) th += Math.PI * 2;
-
-                    double cs = Math.Cos(th);
-                    double sn = Math.Sin(th);
-                    
-                    double _sqrt = Math.Sqrt(xd * xd + yd * yd);
-
-                    double xx = x - x1;
-                    double yy = y - y1;
-                    
-                    {
-                    
-                        double __x = xx * cs - yy * sn;
-                        double __y = yy * cs + xx * sn;
-
-                        double _x = __x;
-                        double _y = __y;
-
-                        if ((_x >= 0) && (_x <= _sqrt))
-                        {
-                            _x = 0;
-                        }
-                        else if (_x < 0)
-                        {
-                            _x = _x;
-                        }
-                        else if (_x > _sqrt)
-                        {
-                            _x -= _sqrt;
-                        }
-
-                        double v = (_x == 0) ? Math.Abs(_y) : Math.Sqrt(_x * _x + _y * _y);
-
-                        if (_y < 0) v *= -1;
-                        
-                        if (_x < 0) __x = 0;
-                        if (_x > 0) __x = _sqrt;
-
-                        pathApply(v, _x, ref d, i, __x, __y);
-                    }
-                }
-                else
-                {
-                    double x1 = A.x;
-                    double y1 = A.y;
-
-                    double xx = x - x1;
-                    double yy = y - y1;
-
-                    double r = (outputMatrix * new Vec2D_d(pe.r, pe.r)).length;
-
-                    double v = (r - Math.Sqrt(xx * xx + yy * yy)) * (pe.invert ? -1 : 1);
-
-                    double _x = 0.0;
-
-                    pathApply(v, _x, ref d, i, 0, 0);
-                }
-
-            }
-
+                new PreparedPrimitive(path[i], outputMatrix).Apply(interest.x, interest.y, ref d, i);
             return d;
         }
-        
+
         public void Nearest(Pnt2D_d interest, out int I,out double X, out double _v)
         {
 
@@ -550,6 +528,9 @@ namespace NewLib
             // Check before dispatch: Lightning workers must not encounter this error.
             if (containsCurve) throw new InvalidOperationException("Expand curves before field computation.");
             dpdata[,] ret = new dpdata[Height,Width];
+            var prepared = new PreparedPrimitive[pathIndex];
+            for (int i = 0; i < prepared.Length; i++)
+                prepared[i] = new PreparedPrimitive(path[i], outputMatrix);
             
             _Threading.Batch.Distribute((long low, long high, _Threading.Batch.Entry entry, object? dta) =>
             {
@@ -557,7 +538,10 @@ namespace NewLib
                 {
                     for (int x = 0; x < Width; x++)
                     {
-                        ret[y, x] = Nearest(new Pnt2D_d(x, y));
+                        var d = EmptyNearest();
+                        for (int i = 0; i < prepared.Length; i++)
+                            prepared[i].Apply(x, y, ref d, i);
+                        ret[y, x] = d;
                     }
                 }
 
