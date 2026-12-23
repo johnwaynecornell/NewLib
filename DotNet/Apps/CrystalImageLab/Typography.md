@@ -97,7 +97,8 @@ CrystalImageLab --typography-specimen FreshArtwork 4
 
 The headless command writes three non-overwriting artistic PNGs, a source
 and an inspector screenshot, and prints geometry acquisition, expansion,
-signed field generation and combined palette/composition timings. Worker
+signed field generation, combined palette/composition timings, and a
+separate serial palette/composition measurement. Worker
 count 0 means serial. Existing files are not overwritten. The screenshot
 is headless, not proof of native-window interaction.
 
@@ -134,5 +135,7 @@ work while retaining the legacy directed-distance selection arithmetic.
 Palette evaluation and straight-alpha composition are fused to avoid
 allocating an additional image or quantizing RGBA before composition.
 The preview treatment timing is palette application onto transparency;
-the final column times the fused treatment/composition rather than claiming
-an isolated composition measurement.
+the full-resolution results time the fused treatment/composition. A second
+640×360 run isolated the two serial stages with a temporary double RGBA grid:
+27.4 ms for palette evaluation, 19.8 ms for straight-alpha composition. This
+measurement is specimen-only; the production path avoids the temporary grid.
