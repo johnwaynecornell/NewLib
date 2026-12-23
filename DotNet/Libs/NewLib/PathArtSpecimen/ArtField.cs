@@ -10,7 +10,7 @@ public sealed record ArtField(PathAdapter.dpdata[,] Distances, bool[,] Inside)
 {
     public static ArtField Compute(SKPath path, PathAdapter expanded, int width, int height)
     {
-        if (expanded.containsCurve) throw new ArgumentException("Expand geometry first.");
+        if (!expanded.IsExpanded) throw new ArgumentException("Call Expand(detail) and supply the returned PathAdapter.", nameof(expanded));
         if (width <= 0 || height <= 0) throw new ArgumentOutOfRangeException(nameof(width));
         var distances = expanded.Compute(width, height);
         var inside = new bool[height, width];

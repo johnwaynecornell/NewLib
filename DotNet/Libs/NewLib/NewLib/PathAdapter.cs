@@ -98,7 +98,7 @@ namespace NewLib
         {
             if (!double.IsFinite(detail) || detail <= 0)
                 throw new ArgumentOutOfRangeException(nameof(detail));
-            if (!containsCurve) return this;
+            if (IsExpanded) return this;
 
             PathAdapter result = new PathAdapter { outputMatrix = outputMatrix,
                 inputMatrix = inputMatrix, last = last };
@@ -349,6 +349,7 @@ namespace NewLib
             path[pathIndex] = new dPathEntry(
                 A, A, 0, dPathEntry.EType.BezierControl, false, IntPtr.Zero);
             pathIndex++;
+            containsCurve = true;
         }
         
         public void BezierEnd(Pnt2D_d A)
@@ -359,6 +360,7 @@ namespace NewLib
             path[pathIndex] = new dPathEntry(
                 A, A, 0, dPathEntry.EType.BezierEnd, false, IntPtr.Zero);
             pathIndex++;
+            containsCurve = true;
             
             last = A;
         }
@@ -442,6 +444,18 @@ namespace NewLib
 
         public bool containsCurve = false;
 
+        /// <summary>Whether this path has no unexpanded Bézier records.
+        /// Empty, line-only and circle-only paths are already expanded.
+        /// This does not certify the tolerance after an output transform change.</summary>
+        public bool IsExpanded => !containsCurve;
+
+        private void RequireExpanded()
+        {
+            if (!IsExpanded)
+                throw new InvalidOperationException(
+                    "Path contains unexpanded Bézier curves. Call Expand(detail) and use the returned PathAdapter.");
+        }
+
         // Immutable per-scan geometry. Prepare once for a field, rather than
         // transforming each primitive and evaluating its angle for every pixel.
         private readonly struct PreparedPrimitive
@@ -505,7 +519,7 @@ namespace NewLib
         /// The sign is local to the winning edge, not a fill-rule classification.</summary>
         public dpdata Nearest(Pnt2D_d interest)
         {
-            if (containsCurve) throw new InvalidOperationException("Expand curves before nearest-path queries.");
+            RequireExpanded();
             var d = EmptyNearest();
             for (int i = 0; i < pathIndex; i++)
                 new PreparedPrimitive(path[i], outputMatrix).Apply(interest.x, interest.y, ref d, i);
@@ -526,7 +540,7 @@ namespace NewLib
         public dpdata[,] Compute(int Width, int Height)
         {
             // Check before dispatch: Lightning workers must not encounter this error.
-            if (containsCurve) throw new InvalidOperationException("Expand curves before field computation.");
+            RequireExpanded();
             dpdata[,] ret = new dpdata[Height,Width];
             var prepared = new PreparedPrimitive[pathIndex];
             for (int i = 0; i < prepared.Length; i++)

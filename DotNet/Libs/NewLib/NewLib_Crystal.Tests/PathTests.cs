@@ -71,6 +71,46 @@ public class PathTests
     }
 
     [Fact]
+    public void ExpandedStateTracksGeometryAndQueriesExplainRecovery()
+    {
+        var path = new PathAdapter();
+        Assert.True(path.IsExpanded);
+        path.Line(new Pnt2D_d(0, 0), new Pnt2D_d(1, 2));
+        path.Circle(new Pnt2D_d(3, 4), 2, false);
+        Assert.True(path.IsExpanded);
+        Assert.Same(path, path.Expand(1));
+        path.Bezier(new[] { new Pnt2D_d(0, 0), new Pnt2D_d(4, 5), new Pnt2D_d(0, 1) });
+        Assert.False(path.IsExpanded);
+        var nearestError = Assert.Throws<InvalidOperationException>(() => path.Nearest(new Pnt2D_d(0, 0)));
+        var computeError = Assert.Throws<InvalidOperationException>(() => path.Compute(2, 2));
+        Assert.Contains("use the returned PathAdapter", nearestError.Message);
+        Assert.Equal(nearestError.Message, computeError.Message);
+
+        var expanded = path.Expand(1);
+        Assert.NotSame(path, expanded);
+        Assert.True(expanded.IsExpanded);
+        Assert.False(path.IsExpanded);
+        Assert.Equal(2, expanded.Compute(2, 2).GetLength(0));
+        path.ClearPath();
+        Assert.True(path.IsExpanded);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void StrayBezierRecordsCannotBeQueriedAsCircles(bool end)
+    {
+        var path = new PathAdapter();
+        if (end) path.BezierEnd(new Pnt2D_d(1, 2));
+        else path.BezierControl(new Pnt2D_d(1, 2));
+
+        Assert.False(path.IsExpanded);
+        Assert.Throws<InvalidOperationException>(() => path.Nearest(new Pnt2D_d(0, 0)));
+        Assert.Throws<InvalidOperationException>(() => path.Compute(2, 2));
+        Assert.Throws<InvalidOperationException>(() => path.Expand(1));
+    }
+
+    [Fact]
     public void WeightedConicMatchesNativeCircle()
     {
         using var circle = new SKPath();

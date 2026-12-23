@@ -14,7 +14,7 @@ using SkiaSharp;
 
 using var svg = SKPath.ParseSvgPathData("M 20 30 Q 80 -10 140 30 Z");
 PathAdapter geometry = SkiaPathAdapter.Convert(svg);
-PathAdapter lines = geometry.Expand(1.0);
+PathAdapter lines = geometry.IsExpanded ? geometry : geometry.Expand(1.0);
 PathAdapter.dpdata[,] field = lines.Compute(160, 100);
 double directedDistance = field[30, 80].mv; // [y, x]
 bool inside = svg.Contains(80, 30);          // separate fill classification
@@ -73,9 +73,18 @@ changed to ellipses by the bridge; Skia ovals instead enter as conics.
 
 ## Nearest distance is not inside/outside
 
-Expand before calling `Nearest` or `Compute`. Unexpanded Bézier records were
-previously misinterpreted as circles; both calls now reject that misuse
-explicitly. A line from (0,0) to (10,0) gives +3 at (5,3) and -3 at (5,-3);
+Check the read-only `IsExpanded` property before calling `Nearest` or
+`Compute`. It reports whether the path is free of unexpanded Bézier records,
+including empty paths and paths consisting of lines and/or circles. It is
+derived from the existing `containsCurve` field, not a second state variable.
+As with the original field, callers directly editing the public path storage
+must keep its state consistent. It does not certify a particular geometric
+tolerance after a transform change.
+
+Unexpanded Bézier records were previously misinterpreted as circles; both
+calls now reject that misuse explicitly and tell the caller to use the
+adapter returned by `Expand(detail)`. The original curved adapter remains
+unexpanded. A line from (0,0) to (10,0) gives +3 at (5,3) and -3 at (5,-3);
 reversing its direction or reflecting the geometry changes the side sign.
 Outside a segment's projection, the signed magnitude is the distance to
 the closest endpoint. The existing nearest primitive tie-breaking and circle
