@@ -1,5 +1,7 @@
 # NewLib
 
+[New · Artistic typography](NOTICE.20261223.ArtisticTypography.md) — distance-field lettering and arbitrary-domain palettes.
+
 [New · CrystalKaleidoscope — Living Light](NOTICE.20261223.CrystalKaleidoscope.md) — an interactive generative art instrument.
 
 [Upgrade notice · Infrastructure promotion](NOTICE.20261221.InfrastructurePromotion.md) — coordinated managed rebuild.

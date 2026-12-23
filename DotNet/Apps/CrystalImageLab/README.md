@@ -304,3 +304,13 @@ space for the image. Narrow windows retain the stacked presentation.
   then Sobel on the small result. While processing, edit parameters or switch
   tabs; the result must use its original snapshot. Verify busy cursor,
   independent source/result, protected export and Keep/Discard on close.
+
+## Artistic typography
+
+The **Typeset** operation creates an editable low-resolution preview over
+the source and generates an independent floating-point document on Apply.
+It uses Skia font outlines, PathAdapter distance fields and arbitrary-domain
+palettes for contour, interior and exterior artistic treatments. Wide windows
+place the three-page inspector beside the image; drag to position the artwork.
+See [the typography guide](Typography.md) for controls, field caching, limits,
+headless specimens and the Wayland/Windows smoke checklist.

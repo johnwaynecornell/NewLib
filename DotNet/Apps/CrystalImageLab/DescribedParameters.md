@@ -118,3 +118,9 @@ popup lifecycle. The equality/proportional pairs, active-document selection,
 inspector layout and operation previews remain application-local. Future
 member projection and factory designs should keep whole-value validation and
 notification semantics, avoiding independently stored child values.
+
+Typeset uses a canonical `Parameter<PaletteDefinition>` and the reusable
+[CrystalPaletteEditor](../../Libs/NewLib/NewLib_Crystal/PaletteDefinitions.md)
+registered in the composer-owned catalog. Its entire immutable palette is
+authoritative; selection and drafts are local presentation state. The
+artwork layout and processing snapshots remain application-specific.
