@@ -12,7 +12,7 @@ using NewLib;
 namespace CrystalImageLab;
 
 /// <summary>Pilot editor policy; semantic metadata remains independent of Crystal.</summary>
-internal enum ParameterEditorKind { Text, Numeric, Choice, IntegerStepper, ActiveDocument, Color }
+internal enum ParameterEditorKind { Text, Numeric, Choice, IntegerStepper, ActiveDocument, Color, Palette }
 
 internal sealed class OperationInspector : IDisposable
 {
@@ -22,6 +22,10 @@ internal sealed class OperationInspector : IDisposable
     private readonly List<(CrystalText Text, CrystalButton Button)> buttons = [];
     private readonly Dictionary<ImageOperation, ParameterEditor[]> editors = [];
     private readonly CrystalButton[] selectors;
+    private readonly CrystalButton[] typesetPages, treatmentPresets;
+    private int typesetPage;
+    internal bool IsTypeset => Selected is TypesetOperation;
+    internal void SelectTypesetPage(int page) {typesetPage=Math.Clamp(page,0,2);Host.InvalidateLayout();Update();}
     private readonly List<(LinkedParameterPair Pair, CrystalImage Glyph, CrystalButton Button)> links = [];
     private ICrystalOperationPreview? preview;
     private readonly ResizeOperation resize;
@@ -49,7 +53,7 @@ internal sealed class OperationInspector : IDisposable
     internal ImageOperation Selected { get; private set; }
     internal IReadOnlyList<ImageOperation> Operations => operations;
     internal CrystalLayoutHost Host { get; }
-    internal string? ValidationError => VisibleEditors().Select(e => e.Error).FirstOrDefault(e => e is not null)
+    internal string? ValidationError => (IsTypeset ? editors[Selected] : VisibleEditors()).Select(e => e.Error).FirstOrDefault(e => e is not null)
         ?? (Selected is InterpolateOperation interpolate ? interpolate.CheckSource(activeDocument) : IsResize ? resize.SizeError : null);
     internal string? EditorText(string id) => editors[Selected].Single(e => e.Parameter.Id == id).Field?.Text;
     internal ParameterEditorKind EditorKind(string id) => editors[Selected].Single(e => e.Parameter.Id == id).Kind;
@@ -80,6 +84,7 @@ internal sealed class OperationInspector : IDisposable
             return field;
         }, renderer) { ButtonStyle = Ion.TabButton };
         var catalog = new CrystalParameterEditors(options);
+        catalog.Register<PaletteDefinition>(p => new CrystalPaletteEditor(p, options, this.showPalette));
         catalog.Register<rgba_f>(p => new ColorParameterEditor(p, renderer, createEditor, this.showPalette,
             new ColorEditorStyle { Accent = Ion.Cyan, Alpha = Ion.Violet, Border = Ion.Border, Extended = Ion.Secondary,
                 GlyphBackground = Ion.Obsidian, Button = Ion.TabButton, LinkButton = Ion.Button }));
@@ -90,7 +95,10 @@ internal sealed class OperationInspector : IDisposable
             foreach (var p in operation.Parameters)
             {
                 var kind = presentationOverride?.Invoke(operation, p) ?? DefaultKind(p);
-                if (kind == ParameterEditorKind.ActiveDocument)
+                if (operation is TypesetOperation && p.Id == "text")
+                    catalog.Register(p, v => new CrystalTextParameterEditor(v, options with { CreateTextEditor = () =>
+                    { var field = options.CreateTextEditor(); field.MultiLine = true; return field; }}));
+                else if (kind == ParameterEditorKind.ActiveDocument)
                     catalog.Register(p, v => new ActiveDocumentEditor(v, options, () => activeDocument, WritePolicy(v)));
                 else if (kind is ParameterEditorKind.Numeric or ParameterEditorKind.Text && (LinkFor(p) is not null || IsDimension(p)))
                     catalog.Register(p, v => new CrystalTextParameterEditor(v, options, WritePolicy(v)));
@@ -104,6 +112,10 @@ internal sealed class OperationInspector : IDisposable
         aspectButton.Activated += _ => ToggleAspect();
         Host.Bind(aspectButton);
         percentages = new[] { 25, 50, 100, 200 }.Select(n => Button(n + "%", () => Percentage(n))).ToArray();
+        typesetPages = new[] {"Typography", "Placement", "Treatment"}.Select((name,i)=>Button(name,()=>
+        { this.closePalette(); SelectTypesetPage(i); })).ToArray();
+        treatmentPresets = new[] {"Ion", "Moonlight", "Ember"}.Select((name,i)=>Button(name,()=>
+        { if(Selected is TypesetOperation t) t.Treatment.Value=TypesetOperation.Preset(i); })).ToArray();
         reset = Button("Defaults", Reset);
         apply = Button("Apply →", applyOperation);
         foreach (var (pair, _, _) in links)
@@ -140,6 +152,7 @@ internal sealed class OperationInspector : IDisposable
     }
 
     internal static ParameterEditorKind DefaultKind(IParameter parameter) =>
+        parameter.Meta.ValueType == typeof(PaletteDefinition) ? ParameterEditorKind.Palette :
         parameter.Meta.ValueType == typeof(rgba_f) ? ParameterEditorKind.Color :
         parameter.Meta.PermittedValues is { Count: > 0 } ? ParameterEditorKind.Choice :
         parameter.Meta.ValueType == typeof(int) || parameter.Meta.ValueType == typeof(float) ||
@@ -173,7 +186,7 @@ internal sealed class OperationInspector : IDisposable
                 else editor.Reset();
             }
         }
-        else foreach (var editor in VisibleEditors().ToArray()) editor.Reset();
+        else foreach (var editor in (IsTypeset ? editors[Selected] : VisibleEditors()).ToArray()) editor.Reset();
         foreach (var editor in editors[Selected].Except(VisibleEditors())) editor.Synchronize();
         Update();
     }
@@ -224,6 +237,12 @@ internal sealed class OperationInspector : IDisposable
 
     private IEnumerable<ParameterEditor> VisibleEditors() => editors[Selected].Where(e =>
     {
+        if(IsTypeset)
+        {
+            string id=e.Parameter.Id;
+            int page=id is "treatment" or "opacity"?2:id is "x" or "y" or "rotation" or "anchor"?1:0;
+            return page==typesetPage;
+        }
         var pair = LinkFor(e.Parameter)?.Pair;
         return pair is null || !pair.IsLinked || !ReferenceEquals(e.Parameter, pair.Second);
     });
@@ -276,6 +295,11 @@ internal sealed class OperationInspector : IDisposable
             var style = ReferenceEquals(operations[i], Selected) ? Ion.TabButton with { Border = Ion.Cyan, Background = Ion.Obsidian } : Ion.TabButton;
             if (selectors[i].Style != style) selectors[i].Style = style;
         }
+        for(int i=0;i<typesetPages.Length;i++)
+        {
+            var style=i==typesetPage?Ion.TabButton with {Border=Ion.Cyan,Background=Ion.Obsidian}:Ion.TabButton;
+            if(typesetPages[i].Style!=style)typesetPages[i].Style=style;
+        }
         reset.Enabled = Selected.Parameters.Count > 0;
         apply.Enabled = activeDocument is not null && !blocked && ValidationError is null;
         redraw();
@@ -308,6 +332,11 @@ internal sealed class OperationInspector : IDisposable
         bool sidePreview = preview is not null && width >= 700;
         // Resize: four dimensions/choices, shortcuts, actions; RGBA: six rows.
         // CrossWave: two groups of up to four rows, then actions.
+        if(IsTypeset)
+        {
+            int content=typesetPage switch {0=>width>=800?7:10,1=>4,_=>10};
+            return(columns,selectorRows+1+1+content+1,false,false,0);
+        }
         int rows = compact ? (IsResize ? 6 : 5) : count + 1 + (IsResize ? 6 : 0);
         return (columns, selectorRows + 1 + rows, compact, sidePreview,
             preview is not null && !sidePreview ? 100 : 0);
@@ -341,7 +370,36 @@ internal sealed class OperationInspector : IDisposable
         y += row;
         float contentTop = y;
 
-        if (metrics.Compact)
+        if(IsTypeset)
+        {
+            for(int i=0;i<typesetPages.Length;i++) Add(typesetPages[i].Layout,i*w/3,y,w/3-2,row);
+            y+=row;
+            if(typesetPage==0)
+            {
+                var text=current.Single(e=>e.Parameter.Id=="text");
+                Add(text.Label,4,y,w*.18f,3*row);
+                Add(text.Layout,w*.18f,y,w*.82f-4,3*row);
+                y+=3*row;
+                var rest=current.Where(e=>e!=text).ToArray();
+                int cols=w>=800?2:1;
+                for(int i=0;i<rest.Length;i++) AddEditor(rest[i],i%cols*w/cols,y+i/cols*row,w/cols);
+                y+=(rest.Length+cols-1)/cols*row;
+            }
+            else if(typesetPage==1)
+            {
+                foreach(var editor in current){AddEditor(editor,0,y,w);y+=row;}
+            }
+            else
+            {
+                var palette=current.Single(e=>e.Kind==ParameterEditorKind.Palette);
+                for(int i=0;i<treatmentPresets.Length;i++)Add(treatmentPresets[i].Layout,i*w/3,y,w/3-2,row);
+                y+=row;
+                Add(palette.Layout,4,y,w-8,8*row);y+=8*row;
+                AddEditor(current.Single(e=>e!=palette),0,y,w);y+=row;
+            }
+            AddActions(0,y,w);
+        }
+        else if (metrics.Compact)
         {
             // Independent columns, rather than a tall list. Keep related controls
             // together even when an equality pair is unlocked.
@@ -460,6 +518,7 @@ internal sealed class OperationInspector : IDisposable
         foreach (var (pair, glyph, button) in links) { pair.Dispose(); button.Dispose(); glyph.Dispose(); }
         foreach (var editor in editors.Values.SelectMany(x => x)) editor.Dispose();
         foreach (var (text, button) in buttons) { button.Dispose(); text.Dispose(); }
+        foreach(var op in operations.OfType<IDisposable>())op.Dispose();
     }
 
     private CrystalParameterWritePolicy WritePolicy(IParameter parameter) => new(value =>

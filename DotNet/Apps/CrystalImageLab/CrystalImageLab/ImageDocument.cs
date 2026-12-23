@@ -54,6 +54,8 @@ internal sealed class ImageDocument
 
 internal sealed class ImageViewportState
 {
+    internal FEisel? TypesetPreview { get; set; }
+    internal PointF TypesetPreviewShift { get; set; }
     internal float Zoom { get; set; } = 1;
     internal PointF Pan { get; set; }
 }

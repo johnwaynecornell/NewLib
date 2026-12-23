@@ -24,6 +24,20 @@ internal sealed class ImagePanel : ICrystalPanel
     private readonly Action? requestClose;
     private bool closePrompt, closeAuthorized;
     private string? processingLabel;
+    private (ImageDocument Document, TypesetSettings Settings)? previewRequested;
+    private (ImageDocument Document, TypesetSettings Settings)? previewDesired;
+    private long previewChangedAt;
+    private ImageDocument? previewDocument;
+    private TypesetSettings? publishedPreview;
+    private (ImageDocument Document, TypesetSettings Settings)? suppressPreview;
+    internal bool PreviewReady => previewDocument?.Viewport.TypesetPreview is not null;
+    private bool CanDrag(ImageDocument d) => !closePrompt && Inspector.Selected is TypesetOperation && ReferenceEquals(d,SelectedDocument);
+    private void Drag(ImageDocument d,float dx,float dy)
+    {
+        if(!CanDrag(d)||Inspector.Selected is not TypesetOperation t)return;
+        t.X.Value=Math.Clamp(t.X.Value+dx,-2,3); t.Y.Value=Math.Clamp(t.Y.Value+dy,-2,3);
+        ShiftPreview(d,t.Settings);
+    }
     internal bool IsProcessing => processing.IsBusy;
     internal bool ClosePrompt => closePrompt;
     internal ImageDocument? PendingDiscard => pendingDiscard?.Document;
@@ -111,7 +125,7 @@ internal sealed class ImagePanel : ICrystalPanel
         editor.RequestClipboardText = () =>
         {
             if (editor.IsFocused && services.ReadClipboard?.Invoke() is { } text)
-                editor.Paste(text.Replace("\r", "").Replace("\n", "").Replace("\0", ""));
+                editor.Paste(editor.MultiLine ? text.Replace("\r\n","\n").Replace("\r","\n").Replace("\0","") : text.Replace("\r", "").Replace("\n", "").Replace("\0", ""));
         };
         return editor;
     }
@@ -141,19 +155,21 @@ internal sealed class ImagePanel : ICrystalPanel
         float remainder = Math.Max(0, size.Height - headerHeight - 2 * rowHeight - footerHeight);
         // Allocate the active inspector's requested height, preserving viewport space.
         // Small windows may compress the presentation rather than clipping its controls.
-        float inspectorHeight = Math.Min(Inspector.PreferredHeight(size.Width),
-            remainder * (Inspector.IsResize ? .87f : Inspector.HasPreview ? .78f : .65f));
-        float bodyHeight = Math.Max(0, size.Height - headerHeight - 2 * rowHeight - footerHeight - inspectorHeight);
+        bool sideTypeset=Inspector.IsTypeset && size.Width>=950;
+        float inspectorWidth=sideTypeset?Math.Clamp(size.Width*.39f,395,560):size.Width;
+        float inspectorHeight = Math.Min(Inspector.PreferredHeight(inspectorWidth),
+            remainder * (Inspector.IsTypeset ? .83f : Inspector.IsResize ? .87f : Inspector.HasPreview ? .78f : .65f));
+        float bodyHeight = sideTypeset?remainder:Math.Max(0, remainder-inspectorHeight);
         float y = 0;
         Add(header, 0, y, size.Width, headerHeight);
         y += headerHeight;
         Row(inputLayout, open.Layout);
         Row(outputLayout, save.Layout);
-        Add(Inspector.Host.Layout, 0, y, size.Width, inspectorHeight);
-        y += inspectorHeight;
+        Add(Inspector.Host.Layout, 0, y, inspectorWidth, sideTypeset?Math.Min(remainder,Inspector.PreferredHeight(inspectorWidth)):inspectorHeight);
+        if(!sideTypeset)y += inspectorHeight;
         // Always arrange the tab host, including a zero-size body, so offscreen headers withdraw.
-        if (tabs.Host.Layout.Suggest((size.Width, bodyHeight)).FirstOrDefault() is { } tabPlan)
-            slots.Add(new(tabPlan, (0, y)));
+        if (tabs.Host.Layout.Suggest((sideTypeset?size.Width-inspectorWidth:size.Width, bodyHeight)).FirstOrDefault() is { } tabPlan)
+            slots.Add(new(tabPlan, (sideTypeset?inspectorWidth:0, y)));
         y += bodyHeight;
         if (pendingDiscard is not null || closePrompt)
         {
@@ -212,7 +228,7 @@ internal sealed class ImagePanel : ICrystalPanel
     private void AddDocument(ImageDocument document)
     {
         CancelDiscard();
-        var tab = new DocumentTab(document, renderer, t => tabs.Select(t), CloseTab);
+        var tab = new DocumentTab(document, renderer, t => tabs.Select(t), CloseTab, CanDrag, Drag);
         documents.Add(tab);
         tabs.Select(tab);
     }
@@ -243,7 +259,8 @@ internal sealed class ImagePanel : ICrystalPanel
     {
         if (disposed) return;
         if (palette.Visible) Host.FocusChild(palette);
-        if (!processing.TryTake(out var completion)) return;
+        if(processing.IsBusy) SchedulePreview();
+        if (!processing.TryTake(out var completion)) { SchedulePreview(); return; }
         processingLabel = null;
         Host.Cursor = null;
         if (closeAuthorized)
@@ -255,6 +272,24 @@ internal sealed class ImagePanel : ICrystalPanel
             return;
         }
         var done = completion!;
+        if(done.Request.Preview is { } snapshot)
+        {
+            if(SelectedDocument==done.Request.Source && Inspector.Selected is TypesetOperation t && t.Settings==snapshot && !closePrompt)
+            {
+                ClearPreview();
+                if(done.Error is not null) Report("Preview failed: "+done.Error.Message,true);
+                else
+                {
+                    previewDocument=done.Request.Source;
+                    previewDocument.Viewport.TypesetPreview=done.Image;
+                    previewDocument.Viewport.TypesetPreviewShift=default; publishedPreview=snapshot;
+                    ShowStatus("Editable Typeset preview • drag to position • Apply for full resolution");
+                }
+            }
+            UpdateInspector();
+            SchedulePreview();
+            return;
+        }
         if (done.Error is { } error) Report("Operation failed: " + error.Message, true);
         else
         {
@@ -262,11 +297,51 @@ internal sealed class ImagePanel : ICrystalPanel
             {
                 var document = ImageDocument.Generated(done.Image!, done.Request.Source, done.Request.Execution.Title, done.Request.OperationId);
                 AddDocument(document);
+                if(done.Request.OperationId=="typeset" && Inspector.Selected is TypesetOperation current)
+                    suppressPreview=(document,current.Settings);
                 ShowStatus("Generated " + document.Title + ". Source unchanged.");
             }
             catch (Exception creationError) { Report("Could not create result document: " + creationError.Message, true); }
         }
         UpdateInspector();
+    }
+
+    private void ClearPreview()
+    {
+        if(previewDocument is not null)
+        {
+            previewDocument.Viewport.TypesetPreview=null;
+            previewDocument.Viewport.TypesetPreviewShift=default;
+            previewDocument=null;publishedPreview=null;RedrawRequested?.Invoke();
+        }
+    }
+    // Immediate, approximate overlay translation during a drag. The worker
+    // subsequently restores any newly exposed regions using the real field.
+    private void ShiftPreview(ImageDocument doc,TypesetSettings desired)
+    {
+        if(previewDocument!=doc || publishedPreview is not {} shown)return;
+        doc.Viewport.TypesetPreviewShift=new((float)(desired.X-shown.X),(float)(desired.Y-shown.Y));
+        RedrawRequested?.Invoke();
+    }
+    private void SchedulePreview()
+    {
+        if(closePrompt || Inspector.Selected is not TypesetOperation typeset || SelectedDocument is not {} doc)
+        { ClearPreview(); previewRequested=previewDesired=null; suppressPreview=null; return; }
+        var desired=(doc,typeset.Settings);
+        if(suppressPreview==desired)return;
+        suppressPreview=null;
+        if(previewDesired!=desired)
+        {
+            previewDesired=desired; previewChangedAt=Environment.TickCount64;
+            if(previewDocument!=doc)ClearPreview();
+            else if(PreviewReady){ShiftPreview(doc,desired.Item2);ShowStatus("Updating editable Typeset preview…");}
+        }
+        if(processing.IsBusy || previewRequested==desired || Environment.TickCount64-previewChangedAt<120)return;
+        if(processing.TrySubmit(new(doc,typeset.Id,typeset.CapturePreview(desired.Item2),desired.Item2)))
+        {
+            previewRequested=desired; processingLabel="Typeset preview";
+            Host.Cursor=orbit.Provider; UpdateInspector();
+        }
     }
 
     private void UpdateInspector()
@@ -357,6 +432,7 @@ internal sealed class ImagePanel : ICrystalPanel
     private void SelectedChanged()
     {
         palette.Cancel();
+        ClearPreview(); previewRequested=previewDesired=null;
         CancelDiscard();
         if (previousDocument is { } old) old.ExportPath = output.Text;
         previousDocument = SelectedDocument;
@@ -468,6 +544,7 @@ internal sealed class ImagePanel : ICrystalPanel
         if (disposed) return;
         disposed = true;
         processing.Dispose();
+        ClearPreview();
         Host.Dispose();
         palette.Dispose();
         orbit.Dispose();

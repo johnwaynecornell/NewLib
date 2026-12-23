@@ -13,12 +13,13 @@ internal sealed class DocumentTab : ICrystalTabItem
     private readonly AnsiSkiaRenderer renderer;
     private readonly Action<DocumentTab> select, close;
     private readonly Dictionary<CrystalPresentation, Header> headers = new(ReferenceEqualityComparer.Instance);
-    internal DocumentTab(ImageDocument document, AnsiSkiaRenderer renderer, Action<DocumentTab> select, Action<DocumentTab> close)
+    internal DocumentTab(ImageDocument document, AnsiSkiaRenderer renderer, Action<DocumentTab> select, Action<DocumentTab> close, Func<ImageDocument,bool>? canDrag=null, Action<ImageDocument,float,float>? drag=null)
     {
         Document = document;
         this.renderer = renderer;
         this.select = select;
         this.close = close;
+        this.canDrag=canDrag; this.drag=drag;
         HeaderLayout = new LayoutOfferParticipant((owner, offer, _) =>
         {
             float natural = Math.Clamp(70 + Document.Title.Length * 7, 120, 265);
@@ -28,6 +29,8 @@ internal sealed class DocumentTab : ICrystalTabItem
         });
     }
 
+    private readonly Func<ImageDocument,bool>? canDrag;
+    private readonly Action<ImageDocument,float,float>? drag;
     internal ImageDocument Document { get; }
     public ILayoutParticipant HeaderLayout { get; }
     public event Action? HeaderLayoutChanged;
@@ -51,7 +54,7 @@ internal sealed class DocumentTab : ICrystalTabItem
         header.Dispose();
     }
 
-    public CrystalPresentation AcquireContent() => new ImageViewport(Document).Presentation;
+    public CrystalPresentation AcquireContent() => new ImageViewport(Document,canDrag,drag).Presentation;
     public void ReleaseContent(CrystalPresentation presentation) { } // ephemeral viewport has no native or owned resources
 
     private sealed class Header : IDisposable

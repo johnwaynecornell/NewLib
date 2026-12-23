@@ -5,7 +5,7 @@ using NewLib;
 
 namespace CrystalImageLab;
 
-internal sealed record ProcessingRequest(ImageDocument Source, string OperationId, OperationExecution Execution);
+internal sealed record ProcessingRequest(ImageDocument Source, string OperationId, OperationExecution Execution, TypesetSettings? Preview = null);
 internal sealed record ProcessingCompletion(ProcessingRequest Request, FEisel? Image, Exception? Error);
 
 /// <summary>One outstanding job (including unconsumed completion). No UI objects or callbacks cross this boundary.</summary>

@@ -1,0 +1,244 @@
+using System.Diagnostics;
+using System.Text;
+using CrystalSkia.net;
+using JWCEssentials.net.Binding;
+using NewLib;
+using NewLib_Skia;
+using SkiaSharp;
+
+namespace CrystalImageLab.Operations;
+
+internal enum TextAlignment { Left, Center, Right }
+internal enum TextStyle { Regular, Bold, Italic, BoldItalic }
+internal enum TextAnchor { Center, TopLeft }
+
+internal sealed record Typography(string Text, string Family, TextStyle Style, double Size,
+    double LetterSpacing, double LineSpacing, TextAlignment Alignment, bool Fit, double Rotation, TextAnchor Anchor);
+internal sealed record TypesetSettings(Typography Typography, double X, double Y, double Opacity, PaletteDefinition Palette);
+
+internal sealed class TypesetOperation : ImageOperation, IDisposable
+{
+    internal Parameter<string> Text { get; }
+    internal Parameter<string> Family { get; }
+    internal Parameter<TextStyle> Style { get; }
+    internal Parameter<double> Size { get; }
+    internal Parameter<double> LetterSpacing { get; }
+    internal Parameter<double> LineSpacing { get; }
+    internal Parameter<TextAlignment> Alignment { get; }
+    internal Parameter<bool> Fit { get; }
+    internal Parameter<double> X { get; }
+    internal Parameter<double> Y { get; }
+    internal Parameter<double> Rotation { get; }
+    internal Parameter<TextAnchor> Anchor { get; }
+    internal Parameter<double> Opacity { get; }
+    internal Parameter<PaletteDefinition> Treatment { get; }
+    private readonly TypographyFieldCache preview = new(), final = new();
+    internal TypesetOperation() : base("typeset","Typeset","Editable preview: drag on image; Apply renders full resolution.")
+    {
+        Text=Register(new Parameter<string>("text",new("Text","Multiline artwork","NewAge",validate:s=>s.Length<=512?null:"At most 512 UTF-16 units.")));
+        Family=Register(new Parameter<string>("family",new("Font family","Installed family or system fallback","serif",validate:s=>string.IsNullOrWhiteSpace(s)? "Enter a font family.":null)));
+        Style=Choice("style","Style",TextStyle.Regular);
+        Size=Number("size","Font size",120,1,2048,"px");
+        LetterSpacing=Number("letter-spacing","Letter spacing",0,-100,100,"px");
+        LineSpacing=Number("line-spacing","Line spacing",1.1,.25,4,"×");
+        Alignment=Choice("alignment","Alignment",TextAlignment.Center);
+        Fit=Register(new Parameter<bool>("fit",new("Auto fit","Shrink to 80% of canvas",true,permittedValues:[true,false])));
+        X=Number("x","Horizontal position",.5,-2,3,"relative");
+        Y=Number("y","Vertical position",.5,-2,3,"relative");
+        Rotation=Number("rotation","Rotation",0,-360,360,"°");
+        Anchor=Choice("anchor","Anchor",TextAnchor.Center);
+        Opacity=Number("opacity","Opacity",1,0,1,"");
+        Treatment=Register(new Parameter<PaletteDefinition>("treatment",new("Treatment","Signed distance in source pixels",Preset(0),
+            validate:ValidatePalette)));
+    }
+    private Parameter<double> Number(string id,string name,double value,double low,double high,string units) =>
+        Register(new Parameter<double>(id,new(name,name,value,units,new(low,high),validate:n=>double.IsFinite(n)?null:"Finite value required.")));
+    private Parameter<T> Choice<T>(string id,string name,T value) where T:struct,Enum =>
+        Register(new Parameter<T>(id,new(name,name,value,permittedValues:Enum.GetValues<T>())));
+    private static string? ValidatePalette(PaletteDefinition p) => p.Stops.Any(s=>s.Color.a<0||s.Color.a>1||
+        !float.IsFinite((float)s.Color.r)||!float.IsFinite((float)s.Color.g)||!float.IsFinite((float)s.Color.b))
+        ? "Typography needs float-representable RGB and alpha in [0,1].":null;
+
+    internal static PaletteDefinition Preset(int index) => index switch
+    {
+        1=>new([new(-20,new(.02,.12,.4,0)),new(-8,new(.2,.6,1,.55)),new(0,new(.8,1,1,1)),
+            new(2,new(.1,.2,.65,1)),new(8,new(.75,.2,1,1)),new(16,new(.1,.04,.3,1))],-20,16,PaletteBoundary.Transparent),
+        2=>new([new(-5,new(1,.2,.05,0)),new(0,new(1,.65,.15,1)),new(2,new(.4,.05,.02,1)),
+            new(5,new(1.3,.75,.3,1)),new(10,new(.6,.16,.06,1))],-5,10,PaletteBoundary.Transparent),
+        _=>new([new(-12,new(.05,.4,.6,0)),new(-4,new(.1,.8,.9,.35)),new(0,new(.85,1,1,1)),
+            new(2,new(.12,.25,.45,1)),new(6,new(.5,.25,.9,1)),new(12,new(.9,.8,1,1))],-12,12,PaletteBoundary.Transparent)
+    };
+    internal TypesetSettings Settings => new(new(Text.Value,Family.Value,Style.Value,Size.Value,LetterSpacing.Value,
+        LineSpacing.Value,Alignment.Value,Fit.Value,Rotation.Value,Anchor.Value),X.Value,Y.Value,Opacity.Value,Treatment.Value);
+    internal OperationExecution CapturePreview(TypesetSettings snapshot) =>
+        new("Typeset preview", source=>preview.Render(source,snapshot,true));
+    protected override FEisel Execute(FEisel source,OperationSnapshot v) =>
+        final.Render(source,new(new(v.Get(Text),v.Get(Family),v.Get(Style),v.Get(Size),v.Get(LetterSpacing),v.Get(LineSpacing),
+            v.Get(Alignment),v.Get(Fit),v.Get(Rotation),v.Get(Anchor)),v.Get(X),v.Get(Y),v.Get(Opacity),v.Get(Treatment)),false);
+    public void Dispose(){preview.Dispose();final.Dispose();}
+}
+
+/// <summary>Worker-owned geometry and compact signed distance cache; no UI renderer is shared.</summary>
+internal sealed class TypographyFieldCache : IDisposable
+{
+    private (Typography Settings,int Width,int Height,double Scale)? key;
+    private SKPath? path;
+    private PathAdapter? expanded;
+    private double[,]? distances;
+    private int ox,oy;
+    private double margin;
+    internal int GeometryBuilds {get;private set;}
+    internal int FieldBuilds {get;private set;}
+    internal (double Geometry,double Expansion,double Field,double Treatment) Milliseconds {get;private set;}
+    private const long MaximumSamples=8L*1024*1024;
+    internal FEisel Render(FEisel source,TypesetSettings settings,bool preview)
+    {
+        double scale=preview?Math.Min(1,320d/Math.Max(source.Width,source.Height)):1;
+        int w=Math.Max(1,(int)Math.Round(source.Width*scale)),h=Math.Max(1,(int)Math.Round(source.Height*scale));
+        // Reconcile rounding with the actual preview grid; source distances remain in source pixels.
+        int x=(int)Math.Round(settings.X*w),y=(int)Math.Round(settings.Y*h);
+        var next=(settings.Typography,source.Width,source.Height,scale);
+        var timer=Stopwatch.StartNew(); double acquire=0,expand=0,field=0;
+        if(key!=next)
+        {
+            path?.Dispose();path=null;expanded=null;distances=null;key=null;
+            path=Acquire(settings.Typography,source.Width,source.Height,scale);
+            acquire=timer.Elapsed.TotalMilliseconds; timer.Restart();
+            if(!path.IsEmpty)
+            {
+                var adapter=SkiaPathAdapter.Convert(path);
+                if(adapter.pathIndex!=0)expanded=adapter.Expand(.8);
+            }
+            expand=timer.Elapsed.TotalMilliseconds; key=next; GeometryBuilds++;
+        }
+        var palette=settings.Palette.Resolved;
+        if(expanded is not null)
+        {
+            var b=path!.Bounds;
+            double wanted=Math.Max(0,-palette.Minimum)*scale+2;
+            // Use a translation-independent local field when possible; large auras
+            // only require samples inside the actual destination.
+            double l=Math.Floor(b.Left-wanted),t=Math.Floor(b.Top-wanted),
+                r=Math.Ceiling(b.Right+wanted)+1,bot=Math.Ceiling(b.Bottom+wanted)+1;
+            bool local=(r-l)*(bot-t)<=MaximumSamples&&l>=int.MinValue&&r<=int.MaxValue&&t>=int.MinValue&&bot<=int.MaxValue;
+            if(!local){l=Math.Max(l,-x);t=Math.Max(t,-y);r=Math.Min(r,w-x);bot=Math.Min(bot,h-y);}
+            if(r>l&&bot>t)
+            {
+                int left=(int)l,top=(int)t,fw=checked((int)(r-l)),fh=checked((int)(bot-t));
+                if((long)fw*fh>MaximumSamples)throw new InvalidOperationException("Typography field exceeds 8 Mi samples; reduce canvas or aura.");
+                if(distances is null||margin<wanted||left<ox||top<oy||r>ox+distances.GetLength(1)||bot>oy+distances.GetLength(0))
+                {
+                    timer.Restart();
+                    var computed=expanded.ComputeDistances(fw,fh,left,top);
+                    // SKPath fill classification is kept on the owning thread.
+                    for(int j=0;j<fh;j++)for(int i=0;i<fw;i++)
+                    {
+                        double d=Math.Abs(computed[j,i])/scale;
+                        computed[j,i]=path.Contains(left+i,top+j)?d:-d;
+                    }
+                    distances=computed;ox=left;oy=top;margin=wanted;FieldBuilds++;field=timer.Elapsed.TotalMilliseconds;
+                }
+            }
+        }
+        timer.Restart();
+        var output=new FEisel(w,h);
+        output.Fill((i,j)=>
+        {
+            var background=preview?default:source.m[j,i];
+            if(expanded is null)return background;
+            return Composite(background,palette.Evaluate(DistanceAt(i-x,j-y)),settings.Opacity);
+        });
+        Milliseconds=(acquire,expand,field,timer.Elapsed.TotalMilliseconds);
+        return output;
+    }
+    private double DistanceAt(int x,int y)
+    {
+        var retained=distances;
+        int ix=x-ox,iy=y-oy;
+        return retained is not null&&(uint)ix<(uint)retained.GetLength(1)&&(uint)iy<(uint)retained.GetLength(0)
+            ?retained[iy,ix]:double.NegativeInfinity;
+    }
+
+    // Specimen-only measurement. Production fuses these passes; this temporary
+    // double grid isolates the cost of each stage without changing that policy.
+    internal (double Palette,double Composition) MeasureSeparateStages(FEisel source,TypesetSettings settings)
+    {
+        if(key!=(settings.Typography,source.Width,source.Height,1d))
+            throw new InvalidOperationException("Measure after rendering this full-resolution geometry.");
+        int x=(int)Math.Round(settings.X*source.Width),y=(int)Math.Round(settings.Y*source.Height);
+        var colors=new rgba_d[source.Height,source.Width];
+        var palette=settings.Palette.Resolved;
+        var timer=Stopwatch.StartNew();
+        for(int j=0;j<source.Height;j++)for(int i=0;i<source.Width;i++)
+            colors[j,i]=expanded is null?default:palette.Evaluate(DistanceAt(i-x,j-y));
+        double treatment=timer.Elapsed.TotalMilliseconds;
+        var output=new FEisel(source.Width,source.Height);
+        timer.Restart();
+        for(int j=0;j<source.Height;j++)for(int i=0;i<source.Width;i++)
+            output.m[j,i]=Composite(source.m[j,i],colors[j,i],settings.Opacity);
+        return(treatment,timer.Elapsed.TotalMilliseconds);
+    }
+
+    internal static rgba_f Composite(rgba_f background,rgba_d color,double opacity)
+    {
+        double a=color.a*opacity;
+        if(a==0)return background;
+        double b=background.a*(1-a),alpha=a+b;
+        if(alpha==0)return default;
+        return new((float)((color.r*a+background.r*b)/alpha),(float)((color.g*a+background.g*b)/alpha),
+            (float)((color.b*a+background.b*b)/alpha),(float)alpha);
+    }
+
+    internal static SKPath Acquire(Typography s,int width,int height,double scale)
+    {
+        var renderer=new AnsiSkiaRenderer{FontFamily=s.Family,FontSize=(float)s.Size};
+        var fonts=new Dictionary<SKTypeface,SKFont>();
+        var result=new SKPath{FillType=SKPathFillType.Winding};
+        try
+        {
+            SKFont Font(SKTypeface face)
+            {
+                if(!fonts.TryGetValue(face,out var f))
+                    fonts.Add(face,f=new SKFont(face,(float)s.Size){Embolden=s.Style is TextStyle.Bold or TextStyle.BoldItalic,
+                        SkewX=s.Style is TextStyle.Italic or TextStyle.BoldItalic?-.25f:0});
+                return f;
+            }
+            var baseFont=Font(renderer.GetTypeface(s.Family));
+            renderer.FontFamily=baseFont.Typeface.FamilyName;
+            var metrics=baseFont.Metrics;
+            float baseline=-metrics.Ascent, lineHeight=(float)((metrics.Descent-metrics.Ascent+metrics.Leading)*s.LineSpacing);
+            var lines=s.Text.Replace("\r\n","\n").Replace('\r','\n').Split('\n');
+            var advances=new float[lines.Length];
+            var glyphs=new List<(string Text,SKFont Font)>[lines.Length];
+            for(int j=0;j<lines.Length;j++)
+            {
+                glyphs[j]=lines[j].EnumerateRunes().Select(r=>r.ToString()).Select(g=>(g,Font(renderer.TypefaceForGlyph(g)))).ToList();
+                advances[j]=glyphs[j].Sum(g=>g.Font.MeasureText(g.Text))+
+                    (float)(Math.Max(0,glyphs[j].Count-1)*s.LetterSpacing);
+            }
+            float blockWidth=Math.Max(0,advances.Max()),blockHeight=baseline+metrics.Descent+(lines.Length-1)*lineHeight;
+            for(int j=0;j<lines.Length;j++)
+            {
+                float x=s.Alignment switch{TextAlignment.Center=>(blockWidth-advances[j])/2,TextAlignment.Right=>blockWidth-advances[j],_=>0};
+                foreach(var glyph in glyphs[j])
+                {
+                    using var p=glyph.Font.GetTextPath(glyph.Text,new SKPoint(x,baseline+j*lineHeight));
+                    if(p is not null&&!p.IsEmpty)result.AddPath(p);
+                    x+=glyph.Font.MeasureText(glyph.Text)+(float)s.LetterSpacing;
+                }
+            }
+            if(s.Anchor==TextAnchor.Center)result.Transform(SKMatrix.CreateTranslation(-blockWidth/2,-blockHeight/2));
+            double fitting=s.Fit?Math.Min(1,Math.Min(width*.8/Math.Max(1,blockWidth),height*.8/Math.Max(1,blockHeight))):1;
+            result.Transform(SKMatrix.CreateScale((float)(scale*fitting),(float)(scale*fitting)));
+            result.Transform(SKMatrix.CreateRotationDegrees((float)s.Rotation));
+            return result;
+        }
+        catch{result.Dispose();throw;}
+        finally
+        {
+            foreach(var f in fonts.Values)f.Dispose();
+            foreach(var face in renderer.TypefaceCache.Values.Distinct())face.Dispose();
+        }
+    }
+    public void Dispose(){path?.Dispose();path=null;expanded=null;distances=null;key=null;}
+}
