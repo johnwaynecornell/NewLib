@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <MyReferencePath>$(NewAge)\DotNet\Libs\lib\$(Configuration)\$(TargetFramework)</MyReferencePath>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../NewLib_Crystal/NewLib_Crystal.csproj" />
+    <Reference Include="$(MyReferencePath)\Lightning.V1.dll" />
+    <Reference Include="$(MyReferencePath)\CrystalSkia.net.dll" />
+  </ItemGroup>
+</Project>

@@ -14,6 +14,8 @@ NewLib is designed for interoperability and performance, utilizing pinned memory
 - **JWCEssentials**: A sibling library providing core utilities that NewLib may depend on or complement.
 - **NewLib_Crystal**: An integration layer (located in this repository) that bridges NewLib with SkiaSharp and the CrystalCatalyst library, including the [RGBA parameter editor and named colors](NewLib_Crystal/ColorParameterEditors.md).
 
+See [Skia PathAdapter interoperability and artistic field rendering](NewLib_Crystal/SkiaPathAdapter.md) for vector and font outline examples.
+
 ## Key Features
 
 - **Generic Pixel Buffers (Eisel)**: Abstract representation of images with built-in memory management and locking.
