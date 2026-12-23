@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using CrystalCatalystLibrary.net;
 using CrystalSkia.net;
+using CrystalOpenGL;
 using SkiaSharp;
 
 namespace CrystalKaleidoscope;
@@ -10,7 +11,7 @@ internal static class Program
     [STAThread]
     private static int Main(string[] args)
     {
-        const string help="CrystalKaleidoscope [--help]\n  --preview PATH [--palette NAME] [--pairs N] [--seed N] [--seconds N]\n  --studio-preview PATH (headless studio screenshot)\n  --benchmark (headless representative rendering)";
+        const string help="CrystalKaleidoscope [--gl | --cpu | --help]\n  --preview PATH [--palette NAME] [--pairs N] [--seed N] [--seconds N]\n  --studio-preview PATH (headless studio screenshot)\n  --benchmark (headless representative rendering)";
         if(args is ["--help"] or ["-h"]){Console.WriteLine(help);return 0;}
         try
         {
@@ -48,21 +49,93 @@ internal static class Program
                 using var data=image.Encode(SKEncodedImageFormat.Png,100);
                 using var stream=new FileStream(path,FileMode.CreateNew);data.SaveTo(stream);return 0;
             }
-            if(args.Length!=0){Console.Error.WriteLine(help);return 2;}
-            Application.Init([]);
-            StudioPanel? panel=null;
-            using var window=new CrystalPanelWindow(services=>panel=new StudioPanel(services),
-                "CrystalKaleidoscope — Living Light",1260,840,new CrystalPanelWindowOptions
-                {Background=StudioStyle.Ink,HandleCommand=key=>panel?.Handle(key)==true});
-            return window.Run();
+            if (args.Length != 0 && args is not ["--gl"] && args is not ["--cpu"])
+            {
+                Console.Error.WriteLine(help);
+                return 2;
+            }
+            return RunStudio(useOpenGL: args is not ["--cpu"]);
         }
         catch(Exception ex){Console.Error.WriteLine(ex.Message);return 1;}
     }
+    private static int RunStudio(bool useOpenGL)
+    {
+        Application.Init([]);
+        StudioPanel? panel = null;
+        GLWindowPixDataPresenter? presenter = null;
+        using var window = new CrystalPanelWindow(services => panel = new StudioPanel(services),
+            "CrystalKaleidoscope — Living Light", 1260, 840, new CrystalPanelWindowOptions
+            {
+                Background = StudioStyle.Ink,
+                HandleCommand = key => panel?.Handle(key) == true,
+                PresentOverride = useOpenGL ? PresentWithOpenGL : null,
+                ReleasePresenter = useOpenGL ? ReleasePresenter : null
+            });
+
+        if (useOpenGL)
+        {
+            try
+            {
+                presenter = new GLWindowPixDataPresenter(window.Window);
+                Console.WriteLine("Presentation: OpenGL");
+            }
+            catch (Exception error) when (CanFallback(error))
+            {
+                ReportFallback(error.Message);
+            }
+        }
+        else Console.WriteLine("Presentation: CPU (requested)");
+
+        return window.Run();
+
+        bool PresentWithOpenGL(CrystalWindow _, SKBitmap frame)
+        {
+            if (presenter is not { } active) return false;
+            string? error;
+            try
+            {
+                if (active.Present(frame.GetPixels(), (IntPtr)frame.ByteCount, frame.Width, frame.Height))
+                    return true;
+                error = active.LastError;
+            }
+            catch (Exception exception) when (CanFallback(exception))
+            {
+                error = exception.Message;
+            }
+
+            // Permanently fall back for this window, rather than retrying on every frame.
+            ReleasePresenter();
+            ReportFallback(error ?? "Unknown presentation error.");
+            return false;
+        }
+
+        void ReleasePresenter()
+        {
+            var active = presenter;
+            presenter = null;
+            try { active?.Dispose(); }
+            catch (Exception error) when (CanFallback(error))
+            {
+                Console.Error.WriteLine($"OpenGL release failed: {error.Message}");
+            }
+        }
+
+        void ReportFallback(string reason)
+        {
+            string message = $"OpenGL unavailable: {reason} — using CPU presentation";
+            Console.Error.WriteLine(message);
+            panel?.ShowStatus(message);
+        }
+
+        static bool CanFallback(Exception error) =>
+            error is not (OutOfMemoryException or AccessViolationException);
+    }
+
     private static void Benchmark()
     {
-        using var studio=new Studio();
         foreach(var size in new[]{(800,600),(1280,720),(1920,1080)})
         {
+            using var studio = new Studio();
             using var bitmap=new SKBitmap(size.Item1,size.Item2);
             using var canvas=new SKCanvas(bitmap);
             for(int i=0;i<5;i++){studio.Advance(1.0/30);studio.Draw(canvas,new(0,0,size.Item1,size.Item2));canvas.Flush();}
@@ -70,8 +143,23 @@ internal static class Program
             var cpuStart=process.TotalProcessorTime;
             var watch=Stopwatch.StartNew();
             const int frames=30;
-            for(int i=0;i<frames;i++){studio.Advance(1.0/30);studio.Draw(canvas,new(0,0,size.Item1,size.Item2));canvas.Flush();}
+            double simulationMs = 0, sourceMs = 0, opticsMs = 0;
+            var area = new SKRect(0, 0, size.Item1, size.Item2);
+            for (int i = 0; i < frames; i++)
+            {
+                long start = Stopwatch.GetTimestamp();
+                studio.Advance(1.0 / 30);
+                simulationMs += Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+                start = Stopwatch.GetTimestamp();
+                studio.EnsureSource();
+                sourceMs += Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+                start = Stopwatch.GetTimestamp();
+                studio.Draw(canvas, area);
+                canvas.Flush();
+                opticsMs += Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+            }
             Console.WriteLine($"{size.Item1}x{size.Item2}: {watch.Elapsed.TotalMilliseconds/frames:F2} ms/frame elapsed, {(process.TotalProcessorTime-cpuStart).TotalMilliseconds/frames:F2} ms/frame process CPU (simulation + source + optics)");
+            Console.WriteLine($"  Simulation {simulationMs / frames:F2}, source {sourceMs / frames:F2}, optics + flush {opticsMs / frames:F2} ms/frame");
         }
     }
 }

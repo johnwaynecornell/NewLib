@@ -18,7 +18,12 @@ newage_test.sh managed NewLib Debug
 
 The application and its xUnit tests are in CrystalKaleidoscope.sln. NewAge
 registers the test project through managed-tests.json and stages the launcher on both platforms.
-No application authoring manifest or new native dependency is required.
+No application authoring manifest or new Crystal native artifact is required.
+The interactive launcher uses the existing CrystalOpenGL offering by default
+(OpenGL 3.3 at runtime); use `CrystalKaleidoscope --cpu` for the original CPU
+presenter, or `--gl` to explicitly select the default. Initialization or
+presentation failure is reported and falls back to CPU for that window.
+Headless preview and benchmark remain CPU-only and do not initialize GL.
 
 ## Studio
 
@@ -125,10 +130,11 @@ Pause does not disable grabbing.
   For reusable shape geometry, SKPath.ParseSvgPathData directly realizes the
   original path (no per-instance SVG document parsing).
 - CrystalPanelWindow/CrystalLayoutHost provide native callback routing,
-  resizing, idle, capture, clipboard and rendering. Existing optional
-  PresentOverride/GLPixDataPresenter can upload a raster frame, but this
-  application initially uses the standard CPU presenter rather than adding
-  an OpenGL dependency or moving raster work to the GPU.
+  resizing, idle, capture, clipboard and rendering. The existing
+  PresentOverride/GLWindowPixDataPresenter uploads the borrowed packed RGBA8
+  raster frame synchronously. ReleasePresenter disposes it before native
+  window teardown. No changes to the raster artwork, optics or capture path
+  are necessary; OpenGL accelerates presentation, not source/sector rendering.
 - CrystalTabs supplies the independent dock pages; the parent owns borrowed
   headers/content and disposes them after withdrawing tabs.
 - Parameter<T> from JWCEssentials is authoritative. The Studio owns
@@ -169,16 +175,21 @@ CrystalKaleidoscope --benchmark
 The preview commands are fixed-size development specimens, not an independent
 high-resolution export system. Benchmark reports CPU simulation/source/optics
 time at 800x600, 1280x720, 1920x1080; it reports elapsed and process CPU
-time and excludes native presentation and UI. Scratch is a constrained Linux
+time and excludes native presentation and UI. It also reports simulation,
+source (including frames where regeneration is skipped), and optics/flush
+elapsed time per display frame to identify where further optimization belongs.
+Each resolution starts with the same seeded scene and warm-up sequence. Scratch is a constrained Linux
 execution environment; measure on the actual workstation before judging the
 30 Hz target. High mirror counts, large windows and dense patterned shapes
-can reduce the presentation rate. The initial CPU-only version prioritizes
+can reduce the presentation rate. The CPU raster renderer prioritizes
 correctness and responsive manual exploration; further profiling may warrant
 a different presentation strategy.
 
 ## Wayland and Windows smoke
 
-1. Launch the studio; verify an immediately visible evolving composition.
+1. Launch the studio; confirm `Presentation: OpenGL` on stdout (or a
+   reported CPU fallback), then repeat with `--cpu`. Verify a visible evolving
+   composition in both modes and compare cadence, resize and closure.
 2. Pause, drag across several spokes and release; the reflected image follows
    the hand, and life does not advance while paused. Resume and verify smooth
    glide from the grabbed origin. Disable automatic motion to isolate renewal.
