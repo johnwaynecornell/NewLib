@@ -1,5 +1,7 @@
 # NewLib
 
+[New · CrystalKaleidoscope — Living Light](NOTICE.20261223.CrystalKaleidoscope.md) — an interactive generative art instrument.
+
 [Upgrade notice · Infrastructure promotion](NOTICE.20261221.InfrastructurePromotion.md) — coordinated managed rebuild.
 
 [CrystalImageLab](DotNet/Apps/CrystalImageLab/README.md) now consumes the promoted controls, binding types and [RGBA parameter editor](DotNet/Libs/NewLib/NewLib_Crystal/ColorParameterEditors.md).
