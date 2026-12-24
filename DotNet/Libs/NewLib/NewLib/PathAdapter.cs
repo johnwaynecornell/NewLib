@@ -462,6 +462,7 @@ namespace NewLib
         {
             readonly double x, y, cs, sn, length, radius;
             readonly bool line, invert;
+            public readonly double MinX, MinY, MaxX, MaxY;
 
             public PreparedPrimitive(dPathEntry entry, Mat2D_d matrix)
             {
@@ -479,9 +480,14 @@ namespace NewLib
                     cs = Math.Cos(th);
                     sn = Math.Sin(th);
                     length = Math.Sqrt(xd * xd + yd * yd);
+                    MinX = Math.Min(x,b.x); MinY = Math.Min(y,b.y);
+                    MaxX = Math.Max(x,b.x); MaxY = Math.Max(y,b.y);
                 }
                 else
+                {
                     radius = (matrix * new Vec2D_d(entry.r, entry.r)).length;
+                    MinX=x-radius; MinY=y-radius; MaxX=x+radius; MaxY=y+radius;
+                }
             }
 
             public void Apply(double px, double py, ref dpdata d, int i)
@@ -535,6 +541,68 @@ namespace NewLib
             X = d._x;
             _v = d.mv;
 
+        }
+
+        // Consecutive groups preserve original candidate order, including the
+        // historical near-tie preference. A group can be skipped only if its
+        // entire bounding rectangle is farther than the current winner.
+        private readonly record struct DistanceGroup(int Start, int End,
+            double Left, double Top, double Right, double Bottom)
+        {
+            public bool Outside(double x, double y, double distance)
+            {
+                // Conservative allowance for roundoff in the prepared rotation.
+                double scale = Math.Max(Math.Max(Math.Abs(x), Math.Abs(y)),
+                    Math.Max(Math.Max(Math.Abs(Left), Math.Abs(Right)),
+                        Math.Max(Math.Abs(Top), Math.Abs(Bottom))));
+                double limit = Math.Abs(distance) + .00001 + scale * 1e-10;
+                return Left-x>limit || x-Right>limit || Top-y>limit || y-Bottom>limit;
+            }
+        }
+
+        /// <summary>Compute directed distances on an integer output-coordinate grid
+        /// without retaining the other nearest-primitive metadata. Consecutive
+        /// primitive groups conservatively reject distant candidates.</summary>
+        public double[,] ComputeDistances(int width, int height, int originX = 0, int originY = 0)
+        {
+            RequireExpanded();
+            if (width <= 0 || height <= 0) throw new ArgumentOutOfRangeException(nameof(width));
+            var result = new double[height, width];
+            var prepared = new PreparedPrimitive[pathIndex];
+            for (int i = 0; i < prepared.Length; i++)
+                prepared[i] = new PreparedPrimitive(path[i], outputMatrix);
+            const int groupSize = 24;
+            var groups = new DistanceGroup[(prepared.Length + groupSize - 1) / groupSize];
+            for (int g=0; g<groups.Length; g++)
+            {
+                int start=g*groupSize, end=Math.Min(start+groupSize,prepared.Length);
+                double left=double.PositiveInfinity,top=double.PositiveInfinity,
+                    right=double.NegativeInfinity,bottom=double.NegativeInfinity;
+                for(int i=start;i<end;i++)
+                {
+                    left=Math.Min(left,prepared[i].MinX);top=Math.Min(top,prepared[i].MinY);
+                    right=Math.Max(right,prepared[i].MaxX);bottom=Math.Max(bottom,prepared[i].MaxY);
+                }
+                groups[g]=new(start,end,left,top,right,bottom);
+            }
+            _Threading.Batch.Distribute((long low, long high, _Threading.Batch.Entry entry, object? dta) =>
+            {
+                for (int y = (int)low; y < high; y++)
+                    for (int x = 0; x < width; x++)
+                    {
+                        double px=(double)originX+x,py=(double)originY+y;
+                        var d = EmptyNearest();
+                        foreach(var group in groups)
+                        {
+                            if(group.Outside(px,py,d.mv))continue;
+                            for(int i=group.Start;i<group.End;i++)
+                                prepared[i].Apply(px,py,ref d,i);
+                        }
+                        result[y, x] = d.mv;
+                    }
+                return null;
+            }, 0, height, null);
+            return result;
         }
 
         public dpdata[,] Compute(int Width, int Height)

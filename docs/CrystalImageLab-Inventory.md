@@ -190,3 +190,16 @@ from the nearest-edge sign. A headless specimen applies Palette interpolation
 and straight-alpha composition to FEisel without modifying CrystalImageLab.
 See [Skia PathAdapter interoperability](../DotNet/Libs/NewLib/NewLib_Crystal/SkiaPathAdapter.md)
 for usage, generated art, performance and limitations.
+
+## Artistic typography
+
+Core `PaletteDefinition` adds immutable ordered, arbitrary-domain stops and
+independent endpoint policies over the unchanged historical Palette.
+`PathAdapter.ComputeDistances` retains only directed distance on an offset
+grid and conservatively skips distant consecutive primitive groups.
+NewLib_Crystal publishes `CrystalPaletteEditor`; see
+[palette contracts](../DotNet/Libs/NewLib/NewLib_Crystal/PaletteDefinitions.md).
+The application-local [Typeset pipeline](../DotNet/Apps/CrystalImageLab/Typography.md)
+uses independent Skia winding classification, local signed field caches and
+straight-alpha FEisel composition on the existing worker. No native or
+manifest changes are needed.
