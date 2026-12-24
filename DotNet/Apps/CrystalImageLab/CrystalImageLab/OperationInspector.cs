@@ -25,6 +25,8 @@ internal sealed class OperationInspector : IDisposable
     private readonly CrystalButton[] typesetPages, treatmentPresets;
     private int typesetPage;
     internal bool IsTypeset => Selected is TypesetOperation;
+    internal CrystalPaletteEditor TreatmentEditor => editors[operations.OfType<TypesetOperation>().Single()]
+        .Single(e => e.Kind == ParameterEditorKind.Palette).Palette!;
     internal void SelectTypesetPage(int page) {typesetPage=Math.Clamp(page,0,2);Host.InvalidateLayout();Update();}
     private readonly List<(LinkedParameterPair Pair, CrystalImage Glyph, CrystalButton Button)> links = [];
     private ICrystalOperationPreview? preview;
@@ -82,7 +84,11 @@ internal sealed class OperationInspector : IDisposable
             var field = createEditor();
             field.Padding = new SizeF(5, 1);
             return field;
-        }, renderer) { ButtonStyle = Ion.TabButton };
+        }, renderer)
+        {
+            ButtonStyle = Ion.TabButton,
+            SliderStyle = new() { Track = Ion.Border, Accent = Ion.Cyan, Extended = Ion.Secondary, Focus = Ion.Cyan }
+        };
         var catalog = new CrystalParameterEditors(options);
         catalog.Register<PaletteDefinition>(p => new CrystalPaletteEditor(p, options, this.showPalette));
         catalog.Register<rgba_f>(p => new ColorParameterEditor(p, renderer, createEditor, this.showPalette,
@@ -334,7 +340,7 @@ internal sealed class OperationInspector : IDisposable
         // CrossWave: two groups of up to four rows, then actions.
         if(IsTypeset)
         {
-            int content=typesetPage switch {0=>width>=800?7:10,1=>4,_=>10};
+            int content=typesetPage switch {0=>width>=800?7:10,1=>4,_=>TreatmentEditor.PreferredRows+2};
             return(columns,selectorRows+1+1+content+1,false,false,0);
         }
         int rows = compact ? (IsResize ? 6 : 5) : count + 1 + (IsResize ? 6 : 0);
@@ -394,7 +400,7 @@ internal sealed class OperationInspector : IDisposable
                 var palette=current.Single(e=>e.Kind==ParameterEditorKind.Palette);
                 for(int i=0;i<treatmentPresets.Length;i++)Add(treatmentPresets[i].Layout,i*w/3,y,w/3-2,row);
                 y+=row;
-                Add(palette.Layout,4,y,w-8,8*row);y+=8*row;
+                Add(palette.Layout,4,y,w-8,TreatmentEditor.PreferredRows*row);y+=TreatmentEditor.PreferredRows*row;
                 AddEditor(current.Single(e=>e!=palette),0,y,w);y+=row;
             }
             AddActions(0,y,w);
@@ -550,6 +556,7 @@ internal sealed class OperationInspector : IDisposable
         internal ILayoutParticipant Layout => editor.Host.Layout;
         internal string? Error => editor.ValidationError;
         internal ColorParameterEditor? Color => editor as ColorParameterEditor;
+        internal CrystalPaletteEditor? Palette => editor as CrystalPaletteEditor;
 
         internal ParameterEditor(OperationInspector inspector, ICrystalParameterEditor editor, ParameterEditorKind kind)
         {

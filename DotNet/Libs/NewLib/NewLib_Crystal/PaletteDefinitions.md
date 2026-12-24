@@ -65,10 +65,28 @@ a named-color selection service returns an entire rgba_f color through a
 callback. Text channel drafts use **double** directly rather than routing a
 double-precision palette through a float composite editor (which would round
 untouched channels). Named colors originate as float values by design. Only
-the graphical strip clamps to display-compatible values. Button styling and
+the graphical strip and split swatch clamp to display-compatible values.
+The swatch shows opaque RGB on the left and actual alpha over checkerboard
+on the right, even when the stop is fully transparent.
+The inline RGBA section is expanded by default and can be collapsed; the
+swatch and named-color popup remain accessible. Its open CrystalSlider controls
+project the selected double channel onto [0,1]; a gesture changes only that
+channel, and text entry remains authoritative over arbitrary finite values.
+Out-of-range values are indicated by the extended slider style. Collapse
+withdraws the channel controls and any invalid color draft, without changing
+the committed color. Composers can allocate according to PreferredRows
+(six collapsed, ten expanded); only toggling changes that layout, ordinary
+selection, marker and color changes repaint without renegotiating. Button styling and
 text editor creation come from the composer's options.
 
-Click strip markers, or cycle the numbered selector and previous button.
+Click strip markers, or use the previous/next stop buttons. Drag near a
+filled marker to change its explicit position; dragging hollow markers only
+selects them. The displayed span includes the distribution domain and resolved
+endpoints and stays fixed during the gesture. Anchors cannot cross other anchors
+or collapse distributed intervals; illegal proposals leave the last valid
+position in place. Numeric position entry remains unrestricted by that visual
+span. The current value and capture are withdrawn safely on external updates
+and interaction withdrawal.
 Filled circles are anchored, hollow circles distributed. Position accepts
 invariant-culture numbers or blank (distributed). Anchor/auto toggles the
 selected entry, anchoring at its existing resolved position. Domain controls

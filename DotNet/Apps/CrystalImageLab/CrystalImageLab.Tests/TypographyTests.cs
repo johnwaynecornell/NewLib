@@ -1,4 +1,6 @@
 using CrystalImageLab.Operations;
+using CrystalCatalystLibrary.net;
+using System.Drawing;
 using CrystalSkia.net;
 using JWCEssentials.net.Binding;
 using NewLib;
@@ -64,6 +66,90 @@ public sealed class TypographyTests
             using var bitmap=new SKBitmap(w,h);using var canvas=new SKCanvas(bitmap);
             editor.Host.OnDraw(canvas);
         }
+    }
+
+    [Fact]
+    public void AnchoredMarkersDragThroughHostWithoutLosingCaptureOrReordering()
+    {
+        var p = new Parameter<PaletteDefinition>("palette", new("Palette", "", Palette()));
+        using var editor = new CrystalPaletteEditor(p, new CrystalParameterEditorOptions(new AnsiSkiaRenderer()));
+        var host = editor.Host;
+        var plan = Assert.Single(host.Layout.Suggest((402, 260)));
+        host.Layout.Arrange(plan, (0, 0));
+        host.SetFocus(true);
+
+        // The anchor at zero sits at 60% across the [-12,8] domain.
+        float x = 5 + 390 * .6f;
+        host.PointerDown(new PointF(x, 22), CrystalMouseButton.Left);
+        Assert.Equal(3, editor.SelectedIndex);
+        host.PointerMove(new PointF(x + 19.5f, 22));
+        Assert.Equal(1, p.Value.Stops[3].Position!.Value, 5);
+        Assert.Same(plan, host.Accepted);
+        host.PointerMove(new PointF(x + 39, 22));
+        Assert.Equal(2, p.Value.Stops[3].Position!.Value, 5);
+        Assert.Null(p.Value.Stops[4].Position); // distributed neighbors follow
+        var beforeCrossing = p.Value;
+        host.PointerMove(new PointF(401, 22)); // would coincide with final anchor
+        Assert.Same(beforeCrossing, p.Value);
+        host.PointerUp(new PointF(401, 22), CrystalMouseButton.Left);
+        Assert.Same(beforeCrossing, p.Value);
+
+        // A hollow marker only selects; it never turns into an anchor by dragging.
+        float distributed = 5 + 390 * (float)((p.Value.Resolved.Stops[4].Position + 12) / 20);
+        host.PointerDown(new PointF(distributed, 22), CrystalMouseButton.Left);
+        Assert.Equal(4, editor.SelectedIndex);
+        host.PointerMove(new PointF(distributed - 30, 22));
+        host.PointerUp(new PointF(distributed - 30, 22), CrystalMouseButton.Left);
+        Assert.Same(beforeCrossing, p.Value);
+
+        // The externally supplied replacement wins over an in-flight drag.
+        x = 5 + 390 * .7f;
+        host.PointerDown(new PointF(x, 22), CrystalMouseButton.Left);
+        var replacement = Palette();
+        p.Value = replacement;
+        host.PointerMove(new PointF(x - 40, 22));
+        host.PointerUp(new PointF(x - 40, 22), CrystalMouseButton.Left);
+        Assert.Same(replacement, p.Value);
+    }
+
+    [Fact]
+    public void PaletteColorSlidersAreProjectionsAndInlineSectionCanCollapse()
+    {
+        var p = new Parameter<PaletteDefinition>("palette", new("Palette", "", Palette()));
+        using var editor = new CrystalPaletteEditor(p, new CrystalParameterEditorOptions(new AnsiSkiaRenderer()));
+        editor.Select(1);
+        editor.EditText(4, "0.1234567890123456");
+        int changes = 0;
+        p.ValueChanged += _ => changes++;
+        Assert.Equal(10, editor.PreferredRows);
+        var plan = Assert.Single(editor.Host.Layout.Suggest((402, 260)));
+        editor.Host.Layout.Arrange(plan, (0, 0));
+        editor.Host.SetFocus(true);
+        // R slider occupies x=229..400, row 6. Its float gesture changes R only.
+        editor.Host.PointerDown(new PointF(315, 169), CrystalMouseButton.Left);
+        editor.Host.PointerMove(new PointF(350, 169));
+        editor.Host.PointerUp(new PointF(350, 169), CrystalMouseButton.Left);
+        Assert.InRange(p.Value.Stops[1].Color.r, .65, .85);
+        Assert.Equal(.1234567890123456, p.Value.Stops[1].Color.g);
+        Assert.Equal(.4, p.Value.Stops[1].Color.a);
+        Assert.True(changes >= 2);
+        var committed = p.Value;
+        editor.EditText(3, "-");
+        Assert.NotNull(editor.ValidationError);
+        editor.ColorExpanded = false;
+        Assert.Null(editor.ValidationError);
+        Assert.Equal(6, editor.PreferredRows);
+        editor.ColorExpanded = true;
+        Assert.Equal(10, editor.PreferredRows);
+        Assert.Same(committed, p.Value);
+        editor.Select(0); // alpha zero, but red is extended
+        var expandedPlan = Assert.Single(editor.Host.Layout.Suggest((402, 260)));
+        editor.Host.Layout.Arrange(expandedPlan, (0, 0));
+        using var image = new SKBitmap(402, 260);
+        using var canvas = new SKCanvas(image);
+        editor.Host.OnDraw(canvas);
+        Assert.Equal(SKColors.Red, image.GetPixel(15, 143));
+        Assert.NotEqual(SKColors.Red, image.GetPixel(70, 143));
     }
 
     [Fact]
@@ -160,6 +246,16 @@ public sealed class TypographyTests
         for(int i=0;i<3;i++)
         {
             panel.Inspector.SelectTypesetPage(i);
+            if (i == 2)
+            {
+                float expanded = panel.Inspector.PreferredHeight(400);
+                panel.Inspector.TreatmentEditor.ColorExpanded = false;
+                Assert.True(panel.Inspector.PreferredHeight(400) < expanded);
+                var collapsedPlan = Assert.Single(panel.Host.Layout.Suggest((1000, 720)));
+                panel.Host.Layout.Arrange(collapsedPlan, (0, 0));
+                panel.Inspector.TreatmentEditor.ColorExpanded = true;
+                Assert.Equal(expanded, panel.Inspector.PreferredHeight(400));
+            }
             foreach(var (w,h) in new[]{(1000,720),(320,600),(1600,1000)})
             {
                 var plan=Assert.Single(panel.Host.Layout.Suggest((w,h)));

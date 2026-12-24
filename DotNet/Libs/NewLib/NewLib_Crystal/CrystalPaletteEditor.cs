@@ -17,66 +17,120 @@ public sealed class CrystalPaletteEditor : CrystalParameterEditor
     private readonly CrystalParameterEditorOptions options;
     private readonly List<(CrystalText Label, CrystalButton Button)> buttons = [];
     private readonly CrystalTextEditor[] fields = new CrystalTextEditor[7];
-    private readonly List<(ILayoutParticipant Part, int Row, float X, float Width)> parts;
-    private readonly CrystalText selection, lower, upper;
-    private RectangleF strip;
-    private int selected, editing = -1;
+    private readonly LayoutState layout;
+    private readonly CrystalText lower, upper, colorToggle;
+    private readonly CrystalSlider[] sliders = new CrystalSlider[4];
+    private readonly MarkerPicker markerPicker;
+    private RectangleF strip, selectionBounds, swatchBounds;
+
+    private sealed class LayoutState
+    {
+        internal readonly List<(ILayoutParticipant Part, int Row, float X, float Width)> Parts = [];
+        internal bool ColorExpanded = true;
+        internal int Rows => ColorExpanded ? 10 : 6;
+    }
+    private int selected, editing = -1, invalidField = -1;
     public int SelectedIndex => selected;
     public PaletteDefinition Value => parameter.Value;
+    /// <summary>Presentation preference only. The swatch remains visible when collapsed.</summary>
+    public bool ColorExpanded
+    {
+        get => layout.ColorExpanded;
+        set
+        {
+            if (layout.ColorExpanded == value) return;
+            // Explicitly withdrawing controls also withdraws their drafts and capture.
+            if (!value && invalidField >= 3) Synchronize();
+            layout.ColorExpanded = value;
+            colorToggle.Text = value ? "RGBA ▾" : "RGBA ▸";
+            Host.InvalidateLayout();
+        }
+    }
+    /// <summary>Natural number of equal-height editor rows for a composing inspector.</summary>
+    public int PreferredRows => layout.Rows;
 
     public CrystalPaletteEditor(Parameter<PaletteDefinition> parameter, CrystalParameterEditorOptions options,
         Action<Action<rgba_f>>? showNamedColors = null)
-        : this(parameter, options, showNamedColors, []) { }
+        : this(parameter, options, showNamedColors, new LayoutState()) { }
 
     private CrystalPaletteEditor(Parameter<PaletteDefinition> parameter, CrystalParameterEditorOptions options,
-        Action<Action<rgba_f>>? showNamedColors, List<(ILayoutParticipant Part, int Row, float X, float Width)> parts)
+        Action<Action<rgba_f>>? showNamedColors, LayoutState layout)
         : base(parameter, new CrystalLayoutHost(new LayoutParticipant(
-            (o,s,orientation) => [new(o,s,"Palette editor",orientation, Slots(parts,s))],
+            (o,s,orientation) => [new(o,s,"Palette editor",orientation, Slots(layout,s))],
             (p,at) => { foreach(var slot in p.Children) slot.Proposition.Participant.Arrange(slot.Proposition,
                 (at.X+slot.Offset.X,at.Y+slot.Offset.Y)); })))
     {
-        this.parameter = parameter; this.options = options; this.parts = parts;
+        this.parameter = parameter;
+        this.options = options;
+        this.layout = layout;
+        markerPicker = new MarkerPicker(this);
         var stripLayout = Fill("Palette strip", r => strip = r);
-        parts.Add((stripLayout,0,0,1)); Host.Bind(stripLayout,DrawStrip,new MarkerPicker(this));
-        selection = Button("Stop",1,0,.34f,()=>Select((selected+1)%Value.Stops.Count));
-        Button("‹",1,.34f,.10f,()=>Select(Math.Max(0,selected-1)));
-        Button("+",1,.44f,.14f,Insert);
-        Button("−",1,.58f,.14f,Remove);
-        Button("←",1,.72f,.14f,()=>Move(-1));
-        Button("→",1,.86f,.14f,()=>Move(1));
-        Button("Anchor / auto",2,0,.40f,ToggleAnchor);
-        Field(0,2,.40f,.60f);
-        Label("Domain min",3,0,.23f); Field(1,3,.23f,.27f);
-        Label("max",3,.50f,.16f); Field(2,3,.66f,.34f);
-        lower = Button("Lower",4,0,.5f,()=>Change(v=>v.WithBoundaries(Toggle(v.Lower),v.Upper)));
-        upper = Button("Upper",4,.5f,.5f,()=>Change(v=>v.WithBoundaries(v.Lower,Toggle(v.Upper))));
-        for(int i=0;i<4;i++)
-        {
-            int row=5+i/2; float x=(i%2)*.5f;
-            Label("RGBA"[i].ToString(),row,x,.09f); Field(i+3,row,x+.09f,.41f);
-        }
-        Button("Named colors ▸",7,0,1,()=>showNamedColors?.Invoke(c=>ChangeColor(new(c.r,c.g,c.b,c.a))),
+        layout.Parts.Add((stripLayout, 0, 0, 1));
+        Host.Bind(stripLayout, DrawStrip, markerPicker);
+
+        // Fixed allocation: changing a selection or dragging a stop must repaint,
+        // not invalidate the host's plan and withdraw pointer capture.
+        var selectionLayout = Fill("Selected stop", r => selectionBounds = r);
+        layout.Parts.Add((selectionLayout, 1, 0, .32f));
+        Host.Bind(selectionLayout, DrawSelection);
+        Button("‹", 1, .32f, .10f, () => Select(Math.Max(0, selected - 1)), edit: false);
+        Button("›", 1, .42f, .10f, () => Select((selected + 1) % Value.Stops.Count), edit: false);
+        Button("+", 1, .52f, .12f, Insert);
+        Button("−", 1, .64f, .12f, Remove);
+        Button("←", 1, .76f, .12f, () => Move(-1));
+        Button("→", 1, .88f, .12f, () => Move(1));
+        Button("Anchor / auto", 2, 0, .40f, ToggleAnchor);
+        Field(0, 2, .40f, .60f);
+        Label("Domain min", 3, 0, .23f); Field(1, 3, .23f, .27f);
+        Label("max", 3, .50f, .16f); Field(2, 3, .66f, .34f);
+        lower = Button("Lower", 4, 0, .5f, () => Change(v => v.WithBoundaries(Toggle(v.Lower), v.Upper)));
+        upper = Button("Upper", 4, .5f, .5f, () => Change(v => v.WithBoundaries(v.Lower, Toggle(v.Upper))));
+
+        var swatchLayout = Fill("Selected stop color", r => swatchBounds = r);
+        layout.Parts.Add((swatchLayout, 5, 0, .23f));
+        Host.Bind(swatchLayout, DrawSwatch);
+        colorToggle = Button("RGBA ▾", 5, .23f, .27f, () => ColorExpanded = !ColorExpanded, edit: false);
+        Button("Named colors ▸", 5, .50f, .50f, () => showNamedColors?.Invoke(c => ChangeColor(new(c.r, c.g, c.b, c.a))),
             showNamedColors is not null);
+        var channelStyle = new ColorEditorStyle();
+        for (int i = 0; i < sliders.Length; i++)
+        {
+            int channel = i, row = 6 + i;
+            Label("RGBA"[i].ToString(), row, 0, .09f);
+            Field(i + 3, row, .09f, .48f);
+            sliders[i] = new CrystalSlider(() => SliderProjection(ChannelValue(Value.Stops[selected].Color, channel)),
+                v => SetChannel(channel, v), mode: CrystalSliderMode.Open)
+            {
+                Style = options.SliderStyle with
+                {
+                    Accent = i switch { 0 => channelStyle.Red, 1 => channelStyle.Green,
+                        2 => channelStyle.Blue, _ => channelStyle.Alpha }
+                }
+            };
+            layout.Parts.Add((sliders[i].Layout, row, .57f, .43f));
+            Host.Bind(sliders[i].Layout, sliders[i].OnDraw, parameter.IsReadOnly ? null : sliders[i], sliders[i]);
+        }
         Initialize();
     }
 
-    private static IEnumerable<LayoutSlot> Slots(List<(ILayoutParticipant Part,int Row,float X,float Width)> parts,
-        (float Width,float Height) size)
+    private static IEnumerable<LayoutSlot> Slots(LayoutState layout, (float Width, float Height) size)
     {
-        float row=size.Height/8;
-        foreach(var p in parts)
-            if(p.Part.Suggest((Math.Max(0,p.Width*size.Width-2),row)).FirstOrDefault() is {} plan)
-                yield return new(plan,(p.X*size.Width,p.Row*row));
+        float row = size.Height / layout.Rows;
+        foreach (var p in layout.Parts)
+            if (p.Row < layout.Rows && p.Width * size.Width > 2 &&
+                p.Part.Suggest((p.Width * size.Width - 2, row)).FirstOrDefault() is { } plan)
+                yield return new(plan, (p.X * size.Width, p.Row * row));
     }
+
     private static LayoutParticipant Fill(string name,Action<RectangleF> place) =>
         new((o,s,_)=>[new(o,s,name)],(p,at)=>place(new(at.X,at.Y,p.Size.Width,p.Size.Height)));
 
-    private CrystalText Button(string text,int row,float x,float width,Action action,bool available=true)
+    private CrystalText Button(string text,int row,float x,float width,Action action,bool available=true,bool edit=true)
     {
         var label=new CrystalText(text,options.Renderer);
-        var button=new CrystalButton(label){Style=options.ButtonStyle,Enabled=available&&!parameter.IsReadOnly};
+        var button=new CrystalButton(label){Style=options.ButtonStyle,Enabled=available&&(!edit||!parameter.IsReadOnly)};
         button.Activated+=_=>action(); buttons.Add((label,button)); Host.Bind(button);
-        parts.Add((button.Layout,row,x,width)); return label;
+        layout.Parts.Add((button.Layout,row,x,width)); return label;
     }
     private void Label(string text,int row,float x,float width)
     {
@@ -89,7 +143,7 @@ public sealed class CrystalPaletteEditor : CrystalParameterEditor
         field.IsReadOnly=parameter.IsReadOnly;
         field.Changed+=()=>Edit(index);
         var part=Fill("Palette value",r=>field.Bounds=r);
-        parts.Add((part,row,x,width)); Host.Bind(part,field.OnDraw,field,field);
+        layout.Parts.Add((part,row,x,width)); Host.Bind(part,field.OnDraw,field,field);
     }
     private void Edit(int i)
     {
@@ -109,11 +163,29 @@ public sealed class CrystalPaletteEditor : CrystalParameterEditor
                 _=>Replace(v,v.Stops[selected] with {Color=Channel(v.Stops[selected].Color,i-3,n)})
             },true);
         }
-        finally { editing=-1; }
+        finally { editing = -1; invalidField = ValidationError is null ? -1 : i; }
     }
     public void EditText(int field,string text)=>fields[field].Text=text;
     private static rgba_d Channel(rgba_d c,int i,double n)=>i switch
     {0=>new(n,c.g,c.b,c.a),1=>new(c.r,n,c.b,c.a),2=>new(c.r,c.g,n,c.a),_=>new(c.r,c.g,c.b,n)};
+    private static double ChannelValue(rgba_d c, int i) => i switch
+    { 0 => c.r, 1 => c.g, 2 => c.b, _ => c.a };
+
+    // Project to the promoted float slider without rounding the authoritative
+    // double or losing its extended-value indication even very near 0 or 1.
+    private static float SliderProjection(double value) => value < 0
+        ? -Math.Max(float.Epsilon, (float)Math.Min(-value, float.MaxValue))
+        : value > 1 ? Math.Max(MathF.BitIncrement(1f), (float)Math.Min(value, float.MaxValue))
+        : (float)value;
+
+    public void SetChannel(int channel, double value)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(channel);
+        if (channel >= 4) throw new ArgumentOutOfRangeException(nameof(channel));
+        if (Value.Stops[selected].Color.Equals(Channel(Value.Stops[selected].Color, channel, value))) return;
+        Change(v => Replace(v, v.Stops[selected] with { Color = Channel(v.Stops[selected].Color, channel, value) }));
+    }
+
     private PaletteDefinition Replace(PaletteDefinition v,PaletteStop stop)
     {var a=v.Stops.ToArray();a[selected]=stop;return v.WithStops(a);}
     private bool Change(Func<PaletteDefinition,PaletteDefinition> proposal,bool draft=false)
@@ -153,59 +225,195 @@ public sealed class CrystalPaletteEditor : CrystalParameterEditor
     protected override void Present(object? actual,bool preserveDraft)
     {
         if(actual is not PaletteDefinition v)return;
+        invalidField = -1;
         selected=Math.Clamp(selected,0,v.Stops.Count-1);
         var s=v.Stops[selected]; var c=s.Color;
         double?[] values=[s.Position,v.DomainMinimum,v.DomainMaximum,c.r,c.g,c.b,c.a];
         for(int i=0;i<values.Length;i++)
             if(!preserveDraft||i!=editing)fields[i].Text=values[i]?.ToString("G",CultureInfo.InvariantCulture)??"";
-        selection.Text=$"{(s.Position.HasValue?"●":"○")} {selected+1}/{v.Stops.Count}  {v.Resolved.Stops[selected].Position:G5}";
-        lower.Text="Lower: "+v.Lower; upper.Text="Upper: "+v.Upper;
-        Host.InvalidateLayout();
+        lower.Text = "Lower: " + v.Lower;
+        upper.Text = "Upper: " + v.Upper;
+        foreach (var slider in sliders) slider.Refresh();
+        markerPicker.Refresh();
     }
+    private static rgba_f DisplayProjection(rgba_d c) => new((float)Math.Clamp(c.r, 0, 1),
+        (float)Math.Clamp(c.g, 0, 1), (float)Math.Clamp(c.b, 0, 1), (float)Math.Clamp(c.a, 0, 1));
+
+    private void DrawSwatch(SKCanvas canvas)
+    {
+        // A transparent stop can still carry useful RGB for interpolation.
+        // Show the pure chroma and the actual alpha contribution side by side.
+        var rect = new SKRect(swatchBounds.Left, swatchBounds.Top, swatchBounds.Right, swatchBounds.Bottom);
+        var c = DisplayProjection(Value.Stops[selected].Color);
+        ColorParameterEditor.DrawSwatch(canvas, new(rect.Left, rect.Top, rect.MidX, rect.Bottom),
+            new(c.r, c.g, c.b, 1), options.SliderStyle.Track);
+        ColorParameterEditor.DrawSwatch(canvas, new(rect.MidX, rect.Top, rect.Right, rect.Bottom),
+            c, options.SliderStyle.Track);
+    }
+
+    private void DrawSelection(SKCanvas canvas)
+    {
+        var r = selectionBounds;
+        if (r.Width <= 0 || r.Height <= 0) return;
+        using var restore = new SKAutoCanvasRestore(canvas, true);
+        canvas.ClipRect(new SKRect(r.Left, r.Top, r.Right, r.Bottom));
+        var v = Value;
+        string text = $"{selected + 1}/{v.Stops.Count}  {v.Resolved.Stops[selected].Position:G5}";
+        using var font = new SKFont(options.Renderer.GetTypeface(options.Renderer.FontFamily), Math.Min(13, r.Height * .75f));
+        using var paint = new SKPaint { IsAntialias = true, Color = options.SliderStyle.Accent };
+        paint.Style = v.Stops[selected].Position.HasValue ? SKPaintStyle.Fill : SKPaintStyle.Stroke;
+        canvas.DrawCircle(r.Left + 5, r.Top + r.Height / 2, 3, paint);
+        paint.Style = SKPaintStyle.Fill;
+        paint.Color = options.ButtonStyle.Font.Foreground ?? options.Renderer.DefaultFg;
+        canvas.DrawText(text, r.Left + 12, r.Top + (r.Height + font.Size) / 2 - 2, font, paint);
+    }
+
+    // The strip includes both the distribution domain and all explicit anchors.
+    // A gesture freezes this transform so endpoint motion doesn't rescale itself.
+    private readonly record struct StripRange(double Minimum, double Maximum)
+    {
+        internal static StripRange Of(PaletteDefinition value) => new(
+            Math.Min(value.DomainMinimum, value.Resolved.Minimum),
+            Math.Max(value.DomainMaximum, value.Resolved.Maximum));
+        internal double Fraction(double value)
+        {
+            double span = Maximum - Minimum;
+            return Math.Clamp(double.IsFinite(span) ? (value - Minimum) / span :
+                (value / 2 - Minimum / 2) / (Maximum / 2 - Minimum / 2), 0, 1);
+        }
+        internal double At(double fraction)
+        {
+            fraction = Math.Clamp(fraction, 0, 1);
+            if (fraction == 0) return Minimum;
+            if (fraction == 1) return Maximum;
+            return Minimum * (1 - fraction) + Maximum * fraction;
+        }
+    }
+
+    private float MarkerInset => Math.Min(5, strip.Width / 4);
+    private float MarkerX(StripRange range, double value) =>
+        MarkerInset + (strip.Width - 2 * MarkerInset) * (float)range.Fraction(value);
+
     private void DrawStrip(SKCanvas canvas)
     {
-        if(strip.Width<=0||strip.Height<=0)return;
-        var v=Value.Resolved; using var paint=new SKPaint{IsAntialias=true};
-        float top=strip.Top, h=strip.Height*.68f;
-        ColorParameterEditor.DrawSwatch(canvas,new(strip.Left,top,strip.Right,top+h),default);
-        int n=Math.Clamp((int)strip.Width,1,1024);
-        for(int i=0;i<n;i++)
+        if (strip.Width <= 0 || strip.Height <= 0) return;
+        var v = Value.Resolved;
+        var range = markerPicker.Range ?? StripRange.Of(Value);
+        using var paint = new SKPaint { IsAntialias = true };
+        float top = strip.Top, h = strip.Height * .65f;
+        ColorParameterEditor.DrawSwatch(canvas, new(strip.Left, top, strip.Right, top + h), default);
+        int n = Math.Clamp((int)strip.Width, 1, 1024);
+        for (int i = 0; i < n; i++)
         {
-            var c=v.Evaluate(v.Minimum*(1-(i+.5)/n)+v.Maximum*((i+.5)/n));
-            paint.Color=ColorParameterEditor.DisplayColor(new((float)Math.Clamp(c.r,0,1),(float)Math.Clamp(c.g,0,1),
-                (float)Math.Clamp(c.b,0,1),(float)Math.Clamp(c.a,0,1)));
-            canvas.DrawRect(SKRect.Create(strip.Left+i*strip.Width/n,top,strip.Width/n+.1f,h),paint);
+            double fraction = ((i + .5) * strip.Width / n - MarkerInset) / (strip.Width - 2 * MarkerInset);
+            paint.Color = ColorParameterEditor.DisplayColor(DisplayProjection(v.Evaluate(range.At(fraction))));
+            canvas.DrawRect(SKRect.Create(strip.Left + i * strip.Width / n, top, strip.Width / n + .1f, h), paint);
         }
-        for(int i=0;i<v.Stops.Count;i++)
+        float markerY = top + h + (strip.Height - h) / 2;
+        for (int i = 0; i < v.Stops.Count; i++)
         {
-            float x=strip.Left+Math.Clamp(v.Maximum==v.Minimum?.5f:(float)((v.Stops[i].Position/2-v.Minimum/2)/(v.Maximum/2-v.Minimum/2)),0,1)*strip.Width;
-            paint.Color=i==selected?SKColors.Cyan:SKColors.LightGray;
-            paint.Style=Value.Stops[i].Position.HasValue?SKPaintStyle.Fill:SKPaintStyle.Stroke;
-            canvas.DrawCircle(Math.Clamp(x,strip.Left+3,Math.Max(strip.Left+3,strip.Right-3)),top+h+4,3,paint);
+            paint.Color = i == selected ? options.SliderStyle.Accent : options.Renderer.DefaultFg;
+            paint.Style = Value.Stops[i].Position.HasValue ? SKPaintStyle.Fill : SKPaintStyle.Stroke;
+            canvas.DrawCircle(strip.Left + MarkerX(range, v.Stops[i].Position), markerY,
+                i == selected ? 4 : 3, paint);
         }
     }
-    private sealed class MarkerPicker(CrystalPaletteEditor owner) : ICrystalInteractionTarget
+
+    private sealed class MarkerPicker(CrystalPaletteEditor owner) : ICrystalInteractionTarget, ICrystalInvalidation
     {
-        public RectangleF Bounds {get=>owner.strip;set=>owner.strip=value;}
-        public void PointerDown(PointF position,CrystalMouseButton button)
+        private PaletteDefinition? expected;
+        private float offset, lastX;
+        private bool writing;
+        private int index = -1;
+        public StripRange? Range { get; private set; }
+        public RectangleF Bounds { get => owner.strip; set => owner.strip = value; }
+        public event Action? LayoutChanged { add { } remove { } }
+        public event Action? RedrawRequested;
+        public void Refresh()
         {
-            if(button!=CrystalMouseButton.Left||Bounds.Width<=0)return;
-            var p=owner.Value.Resolved;
-            double fraction=Math.Clamp(position.X/Bounds.Width,0,1);
-            double at=p.Minimum*(1-fraction)+p.Maximum*fraction;
-            int nearest=Enumerable.Range(0,p.Stops.Count).MinBy(i=>Math.Abs(p.Stops[i].Position-at));
-            owner.Select(nearest);
+            if (!writing && expected is not null && !ReferenceEquals(expected, owner.Value))
+            {
+                Range = null;
+                expected = null;
+                index = -1;
+            }
+            RedrawRequested?.Invoke();
         }
-        public void PointerMove(PointF position){}
-        public void PointerUp(PointF position,CrystalMouseButton button){}
-        public void SetFocus(bool focused){}
-        public void OnIdle(double timeSeconds){}
-        public void KeyDown(KeyCode key,bool shift,bool control){}
-        public void TextInput(string text){}
+
+        public void PointerDown(PointF position, CrystalMouseButton button)
+        {
+            if (button != CrystalMouseButton.Left || Bounds.Width <= 0) return;
+            CancelPointerCapture();
+            var value = owner.Value;
+            var range = StripRange.Of(value);
+            int nearest = Enumerable.Range(0, value.Stops.Count).MinBy(i =>
+                Math.Abs(owner.MarkerX(range, value.Resolved.Stops[i].Position) - position.X));
+            float marker = owner.MarkerX(range, value.Resolved.Stops[nearest].Position);
+            owner.Select(nearest);
+            // All strip clicks select; only a grab close to a filled marker
+            // begins a drag. A distributed stop remains distributed.
+            if (!ReferenceEquals(value, owner.Value) || !owner.Enabled || owner.parameter.IsReadOnly || !value.Stops[nearest].Position.HasValue ||
+                Math.Abs(marker - position.X) > 8 || position.Y < Bounds.Height * .55f) return;
+            Range = range;
+            expected = value;
+            index = nearest;
+            offset = marker - position.X;
+            lastX = position.X;
+        }
+
+        public void PointerMove(PointF position)
+        {
+            if (Range is not { } range || expected is null) return;
+            if (!ReferenceEquals(expected, owner.Value) || owner.selected != index || !owner.Enabled)
+            { CancelPointerCapture(); return; }
+            float length = Bounds.Width - 2 * owner.MarkerInset;
+            if (length <= 0 || !float.IsFinite(position.X) || position.X == lastX) return;
+            lastX = position.X;
+            double candidate = range.At((position.X + offset - owner.MarkerInset) / length);
+            if (expected.Stops[index].Position == candidate) return;
+            // Resolve the full immutable proposal; invalid crossings (including
+            // collapsed distributed intervals) leave the last legal value intact.
+            PaletteDefinition proposal;
+            try { proposal = owner.Replace(expected, expected.Stops[index] with { Position = candidate }); }
+            catch (ArgumentException) { return; }
+            if (owner.Check(proposal) is not null) return;
+            writing = true;
+            try
+            {
+                if (owner.TryCommit(proposal) && expected is not null && index >= 0)
+                {
+                    var actual = owner.Value;
+                    if (actual.Stops.Count != expected.Stops.Count || owner.selected != index || !actual.Stops[index].Position.HasValue)
+                        CancelPointerCapture();
+                    else expected = actual;
+                }
+            }
+            finally { writing = false; }
+        }
+
+        public void PointerUp(PointF position, CrystalMouseButton button)
+        {
+            if (button != CrystalMouseButton.Left) return;
+            PointerMove(position);
+            CancelPointerCapture();
+        }
+        public void CancelPointerCapture()
+        {
+            Range = null;
+            expected = null;
+            index = -1;
+            Refresh();
+        }
+        public void SetFocus(bool focused) { if (!focused) CancelPointerCapture(); }
+        public void OnIdle(double timeSeconds) { }
+        public void KeyDown(KeyCode key, bool shift, bool control) { }
+        public void TextInput(string text) { }
     }
+
     protected override void DisposePresentation()
     {
         foreach(var f in fields)f.Dispose();
+        foreach (var slider in sliders) slider.Dispose();
         foreach(var (label,button) in buttons){button.Dispose();label.Dispose();}
     }
 }

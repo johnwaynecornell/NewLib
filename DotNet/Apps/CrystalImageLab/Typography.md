@@ -21,6 +21,10 @@ changes. Export remains protected PNG; no document is modified by preview.
   interior. Place a narrow pair near zero for an outline, negative bands
   for a glow, and positive bands for interior coloration. Endpoint Hold
   extends indefinitely; Transparent contributes nothing beyond the end.
+  Drag filled anchor markers along the strip; hollow markers select distributed
+  stops without anchoring them. The split swatch shows opaque RGB and actual
+  transparency, and the RGBA button collapses or expands the exact numeric
+  inputs and bounded interaction sliders. Named colors remain a popup.
   Alpha and opacity are [0,1]; RGB may extend beyond [0,1]. See
   [palette contracts](../../Libs/NewLib/NewLib_Crystal/PaletteDefinitions.md).
 * Wide windows place the inspector to the left of the image; narrow windows
@@ -106,8 +110,9 @@ Wayland/Windows smoke: open a photo, select Typeset, type/paste two lines,
 choose a locally installed family, change alignment, font style and spacing.
 Check the counter of O/B and whitespace. Drag artwork while preview runs;
 change text and switch tabs before computation completes. Test palette
-marker selection, distributing/anchoring, insertion/removal/reordering,
-negative stop positions, transparent and held endpoints and named colors.
+marker selection, anchor dragging, distributing/anchoring, insertion/removal/reordering,
+negative stop positions, transparent and held endpoints, RGBA expansion,
+slider and numeric edits, and named colors.
 Resize between narrow and wide; verify busy cursor restoration and that
 Apply creates a new independently exportable image. Try saving to an
 existing path and closing during preview/final generation; Keep and Discard
