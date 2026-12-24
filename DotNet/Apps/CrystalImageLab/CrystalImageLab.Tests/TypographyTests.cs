@@ -153,6 +153,109 @@ public sealed class TypographyTests
     }
 
     [Fact]
+    public void PaletteRgbLockEditsWholeColorAndNeverChangesSelectedStopsImplicitly()
+    {
+        var p = new Parameter<PaletteDefinition>("palette", new("Palette", "", Palette()));
+        using var editor = new CrystalPaletteEditor(p, new CrystalParameterEditorOptions(new AnsiSkiaRenderer()));
+        var host = editor.Host;
+        var plan = Assert.Single(host.Layout.Suggest((402, 260)));
+        host.Layout.Arrange(plan, (0, 0));
+        host.SetFocus(true);
+        var lockSlot = Assert.Single(plan.Children.Single().Proposition.Children, s => s.Offset.X > 330 && s.Offset.Y == 130);
+        Assert.InRange(lockSlot.Proposition.Size.Width, 16, 68);
+        Assert.InRange(lockSlot.Proposition.Size.Height, 16, 26);
+        PointF center = new(lockSlot.Offset.X + lockSlot.Proposition.Size.Width / 2,
+            lockSlot.Offset.Y + lockSlot.Proposition.Size.Height / 2);
+        int changes = 0;
+        p.ValueChanged += _ => changes++;
+        var original = p.Value;
+        Assert.False(editor.RgbLinked);
+        host.PointerDown(center, CrystalMouseButton.Left);
+        host.PointerUp(center, CrystalMouseButton.Left);
+        Assert.True(editor.RgbLinked);
+        Assert.Equal(new rgba_d(2, 2, 2, 0), p.Value.Stops[0].Color);
+        Assert.Equal(1, changes);
+        Assert.Same(plan, host.Accepted);
+        Assert.Equal(original.Stops.Skip(1), p.Value.Stops.Skip(1));
+
+        editor.EditText(4, "-0.1234567890123456");
+        Assert.Equal(new rgba_d(-.1234567890123456, -.1234567890123456, -.1234567890123456, 0),
+            p.Value.Stops[0].Color);
+        Assert.Equal(2, changes);
+        // A slider gesture also updates all three channels in one proposal.
+        host.PointerDown(new PointF(315, 169), CrystalMouseButton.Left);
+        host.PointerUp(new PointF(315, 169), CrystalMouseButton.Left);
+        var color = p.Value.Stops[0].Color;
+        Assert.InRange(color.r, .4, .6);
+        Assert.Equal(color.r, color.g);
+        Assert.Equal(color.r, color.b);
+        Assert.Equal(3, changes);
+        editor.EditText(6, "0.1234567890123456");
+        Assert.Equal(new rgba_d(color.r, color.g, color.b, .1234567890123456), p.Value.Stops[0].Color);
+        Assert.Equal(4, changes);
+        editor.EditText(5, "-");
+        Assert.NotNull(editor.ValidationError);
+        Assert.Equal(4, changes);
+        editor.RevertDraft();
+
+        var committed = p.Value;
+        editor.Select(4); // already grey: keep the presentation link
+        Assert.True(editor.RgbLinked);
+        editor.Select(1); // saturated red: withdraw without changing the palette
+        Assert.False(editor.RgbLinked);
+        Assert.Same(committed, p.Value);
+        Assert.Equal(4, changes);
+
+        editor.ToggleRgbLink();
+        Assert.True(editor.RgbLinked);
+        editor.ChangeColor(new rgba_d(.2, .4, .6, .8)); // complete named-color-style assignment
+        Assert.False(editor.RgbLinked);
+        Assert.Equal(new rgba_d(.2, .4, .6, .8), p.Value.Stops[1].Color);
+        editor.Select(4);
+        editor.ToggleRgbLink();
+        Assert.True(editor.RgbLinked);
+        p.Value = original.WithStops(original.Stops.Select((stop, i) =>
+            i == 4 ? stop with { Color = new rgba_d(.1, .2, .3, .4) } : stop));
+        Assert.False(editor.RgbLinked);
+        Assert.Equal(new rgba_d(.1, .2, .3, .4), p.Value.Stops[4].Color);
+
+        editor.Select(5);
+        committed = p.Value;
+        editor.ToggleRgbLink();
+        Assert.True(editor.RgbLinked);
+        editor.ToggleRgbLink();
+        Assert.False(editor.RgbLinked);
+        Assert.Same(committed, p.Value);
+    }
+
+    [Fact]
+    public void PaletteRgbLockRespectsValidationAndReadOnlyParameters()
+    {
+        var value = Palette();
+        var p = new Parameter<PaletteDefinition>("palette", new("Palette", "", value,
+            validate: v => v.Stops[0].Color.g > 1 ? "Too much green" : null));
+        using var editor = new CrystalPaletteEditor(p, new CrystalParameterEditorOptions(new AnsiSkiaRenderer()));
+        editor.ToggleRgbLink();
+        Assert.False(editor.RgbLinked);
+        Assert.Same(value, p.Value);
+        Assert.Equal("Too much green", editor.ValidationError);
+        editor.RevertDraft();
+        editor.Select(4);
+        editor.ToggleRgbLink();
+        Assert.True(editor.RgbLinked);
+        editor.Enabled = false;
+        editor.ToggleRgbLink();
+        Assert.True(editor.RgbLinked);
+        Assert.Same(value, p.Value);
+
+        var readOnly = new Parameter<PaletteDefinition>("readonly", p.Meta, getter: () => value);
+        using var readOnlyEditor = new CrystalPaletteEditor(readOnly, new CrystalParameterEditorOptions(new AnsiSkiaRenderer()));
+        readOnlyEditor.ToggleRgbLink();
+        Assert.False(readOnlyEditor.RgbLinked);
+        Assert.Same(value, readOnly.Value);
+    }
+
+    [Fact]
     public void DirectedDistanceGridMatchesExistingComputation()
     {
         var p=new PathAdapter();p.MoveTo(new Pnt2D_d(0,0));p.LineTo(new Pnt2D_d(4,0));

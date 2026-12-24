@@ -69,9 +69,17 @@ the graphical strip and split swatch clamp to display-compatible values.
 The swatch shows opaque RGB on the left and actual alpha over checkerboard
 on the right, even when the stop is fully transparent.
 The inline RGBA section is expanded by default and can be collapsed; the
-swatch and named-color popup remain accessible. Its open CrystalSlider controls
+swatch, named-color popup and RGB equality lock remain accessible. The lock
+starts open. Explicit locking uses the selected stop's red value for all three
+RGB channels in one validated whole-palette assignment, without changing alpha.
+While locked, text and slider RGB edits change all three channels together;
+alpha is independent. An already equal RGB needs no assignment to link.
+Unlocking only changes presentation. Selecting a different stop, applying a
+named color, or observing an external update never implicitly changes color:
+unequal RGB withdraws the link; equal RGB retains it. The lock is editor state,
+not palette data. Its open CrystalSlider controls
 project the selected double channel onto [0,1]; a gesture changes only that
-channel, and text entry remains authoritative over arbitrary finite values.
+channel (or all RGB when linked), and text entry remains authoritative over arbitrary finite values.
 Out-of-range values are indicated by the extended slider style. Collapse
 withdraws the channel controls and any invalid color draft, without changing
 the committed color. Composers can allocate according to PreferredRows

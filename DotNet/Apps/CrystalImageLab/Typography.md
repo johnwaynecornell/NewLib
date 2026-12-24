@@ -25,6 +25,8 @@ changes. Export remains protected PNG; no document is modified by preview.
   stops without anchoring them. The split swatch shows opaque RGB and actual
   transparency, and the RGBA button collapses or expands the exact numeric
   inputs and bounded interaction sliders. Named colors remain a popup.
+  The RGB lock links equal channel edits with red as the initial reference;
+  alpha is independent and selecting an unequal stop releases the lock.
   Alpha and opacity are [0,1]; RGB may extend beyond [0,1]. See
   [palette contracts](../../Libs/NewLib/NewLib_Crystal/PaletteDefinitions.md).
 * Wide windows place the inspector to the left of the image; narrow windows

@@ -19,6 +19,10 @@ public sealed class CrystalPaletteEditor : CrystalParameterEditor
     private readonly CrystalTextEditor[] fields = new CrystalTextEditor[7];
     private readonly LayoutState layout;
     private readonly CrystalText lower, upper, colorToggle;
+    private readonly CrystalButton rgbLinkButton;
+    private readonly CrystalImage rgbGlyph;
+    private readonly ColorEditorStyle channelStyle = new();
+    private bool rgbLinked;
     private readonly CrystalSlider[] sliders = new CrystalSlider[4];
     private readonly MarkerPicker markerPicker;
     private RectangleF strip, selectionBounds, swatchBounds;
@@ -31,6 +35,8 @@ public sealed class CrystalPaletteEditor : CrystalParameterEditor
     }
     private int selected, editing = -1, invalidField = -1;
     public int SelectedIndex => selected;
+    /// <summary>Presentation-only RGB equality link for the currently selected color.</summary>
+    public bool RgbLinked => rgbLinked;
     public PaletteDefinition Value => parameter.Value;
     /// <summary>Presentation preference only. The swatch remains visible when collapsed.</summary>
     public bool ColorExpanded
@@ -87,12 +93,21 @@ public sealed class CrystalPaletteEditor : CrystalParameterEditor
         upper = Button("Upper", 4, .5f, .5f, () => Change(v => v.WithBoundaries(v.Lower, Toggle(v.Upper))));
 
         var swatchLayout = Fill("Selected stop color", r => swatchBounds = r);
-        layout.Parts.Add((swatchLayout, 5, 0, .23f));
+        layout.Parts.Add((swatchLayout, 5, 0, .22f));
         Host.Bind(swatchLayout, DrawSwatch);
-        colorToggle = Button("RGBA ▾", 5, .23f, .27f, () => ColorExpanded = !ColorExpanded, edit: false);
-        Button("Named colors ▸", 5, .50f, .50f, () => showNamedColors?.Invoke(c => ChangeColor(new(c.r, c.g, c.b, c.a))),
+        colorToggle = Button("RGBA ▾", 5, .22f, .22f, () => ColorExpanded = !ColorExpanded, edit: false);
+        Button("Named colors ▸", 5, .44f, .39f, () => showNamedColors?.Invoke(c => ChangeColor(new(c.r, c.g, c.b, c.a))),
             showNamedColors is not null);
-        var channelStyle = new ColorEditorStyle();
+        rgbGlyph = new(LockGlyph(false), ownsImage: true) { PreferredScale = .7f };
+        rgbLinkButton = new(image: rgbGlyph)
+        {
+            Style = options.ButtonStyle with { Padding = new SizeF(2, 2) },
+            PermittedPresentations = ButtonPresentation.Image,
+            Enabled = !parameter.IsReadOnly
+        };
+        rgbLinkButton.Activated += _ => ToggleRgbLink();
+        Host.Bind(rgbLinkButton);
+        layout.Parts.Add((rgbLinkButton.Layout, 5, .83f, .17f));
         for (int i = 0; i < sliders.Length; i++)
         {
             int channel = i, row = 6 + i;
@@ -166,8 +181,35 @@ public sealed class CrystalPaletteEditor : CrystalParameterEditor
         finally { editing = -1; invalidField = ValidationError is null ? -1 : i; }
     }
     public void EditText(int field,string text)=>fields[field].Text=text;
-    private static rgba_d Channel(rgba_d c,int i,double n)=>i switch
-    {0=>new(n,c.g,c.b,c.a),1=>new(c.r,n,c.b,c.a),2=>new(c.r,c.g,n,c.a),_=>new(c.r,c.g,c.b,n)};
+    private rgba_d Channel(rgba_d c, int i, double n) => rgbLinked && i < 3
+        ? new(n, n, n, c.a)
+        : i switch { 0 => new(n, c.g, c.b, c.a), 1 => new(c.r, n, c.b, c.a),
+            2 => new(c.r, c.g, n, c.a), _ => new(c.r, c.g, c.b, n) };
+
+    private static bool IsGrey(rgba_d color) => color.r == color.g && color.r == color.b;
+    private SKImage LockGlyph(bool linked) => CrystalLockGlyph.CreateImage(linked,
+        linked ? options.SliderStyle.Accent : channelStyle.Alpha, channelStyle.GlyphBackground);
+
+    private void SetRgbLink(bool linked)
+    {
+        if (rgbLinked == linked) return;
+        rgbLinked = linked;
+        // Both images have identical dimensions, so changing the glyph only repaints.
+        rgbGlyph.Image = LockGlyph(linked);
+    }
+
+    /// <summary>Link using red as the reference; unlocking never changes the palette.
+    /// Unequal committed colors (selection, presets or external updates) withdraw the link.</summary>
+    public void ToggleRgbLink()
+    {
+        if (!Enabled || parameter.IsReadOnly) return;
+        if (rgbLinked) { SetRgbLink(false); return; }
+        var color = Value.Stops[selected].Color;
+        int index = selected;
+        if (!IsGrey(color) && !Change(v => Replace(v, v.Stops[index] with
+            { Color = new(color.r, color.r, color.r, color.a) }))) return;
+        if (selected == index && IsGrey(Value.Stops[selected].Color)) SetRgbLink(true);
+    }
     private static double ChannelValue(rgba_d c, int i) => i switch
     { 0 => c.r, 1 => c.g, 2 => c.b, _ => c.a };
 
@@ -228,6 +270,7 @@ public sealed class CrystalPaletteEditor : CrystalParameterEditor
         invalidField = -1;
         selected=Math.Clamp(selected,0,v.Stops.Count-1);
         var s=v.Stops[selected]; var c=s.Color;
+        if (rgbLinked && !IsGrey(c)) SetRgbLink(false);
         double?[] values=[s.Position,v.DomainMinimum,v.DomainMaximum,c.r,c.g,c.b,c.a];
         for(int i=0;i<values.Length;i++)
             if(!preserveDraft||i!=editing)fields[i].Text=values[i]?.ToString("G",CultureInfo.InvariantCulture)??"";
@@ -415,5 +458,7 @@ public sealed class CrystalPaletteEditor : CrystalParameterEditor
         foreach(var f in fields)f.Dispose();
         foreach (var slider in sliders) slider.Dispose();
         foreach(var (label,button) in buttons){button.Dispose();label.Dispose();}
+        rgbLinkButton.Dispose();
+        rgbGlyph.Dispose();
     }
 }
