@@ -1,5 +1,7 @@
 # NewLib
 
+[New · Adaptive PathAdapter expansion](docs/PathAdapterDetail.md) — independent flatness and chord-length constraints, artistic geometric detail and diagnostic comparisons.
+
 [New · PathAdapter spatial normalization](docs/PathAdapterSpatial.md) — resolved geometry, composition and conservative influence grouping.
 
 [Artistic typography](NOTICE.20261223.ArtisticTypography.md) — distance-field lettering and arbitrary-domain palettes.

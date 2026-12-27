@@ -1,5 +1,6 @@
 using System.Drawing;
 using CrystalCatalystLibrary.net;
+using CrystalSkia.net;
 using CrystalImageLab.Operations;
 using NewLib;
 using SkiaSharp;
