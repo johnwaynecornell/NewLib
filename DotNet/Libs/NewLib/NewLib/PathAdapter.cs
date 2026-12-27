@@ -97,10 +97,21 @@ namespace NewLib
         /// </summary>
         /// <remarks>Returns this when no curves exist. Changing outputMatrix after
         /// expansion can invalidate the approximation tolerance.</remarks>
-        public PathAdapter Expand(double detail)
+        public PathAdapter Expand(double detail) => Expand(detail, detail);
+
+        /// <summary>Expand curves using a finite-chord control-hull tolerance in
+        /// output coordinates, optionally with a separate maximum chord length.
+        /// Null removes the length constraint. Existing lines and circles are unchanged.</summary>
+        /// <remarks>For finite affine geometry the curve and chord are within detail
+        /// of one another (in unsigned distance, subject to numerical precision).
+        /// Direction, nearest index and local coordinates can differ between approximations.
+        /// Returns this for expanded geometry; set final output scale before expansion.</remarks>
+        public PathAdapter Expand(double detail, double? maxSegmentLength)
         {
             if (!double.IsFinite(detail) || detail <= 0)
                 throw new ArgumentOutOfRangeException(nameof(detail));
+            if (maxSegmentLength is double max && (!double.IsFinite(max) || max <= 0))
+                throw new ArgumentOutOfRangeException(nameof(maxSegmentLength));
             if (IsExpanded) return this;
 
             PathAdapter result = new PathAdapter { outputMatrix = outputMatrix,
@@ -147,7 +158,7 @@ namespace NewLib
                 double length = Math.Sqrt(dx * dx + dy * dy);
                 if (!double.IsFinite(length))
                     throw new InvalidOperationException("Non-finite curve geometry.");
-                bool flat = length <= detail;
+                bool flat = !maxSegmentLength.HasValue || length <= maxSegmentLength.Value;
                 for (int i = 1; i < points.Length - 1; i++)
                 {
                     var p = outputMatrix * points[i];
