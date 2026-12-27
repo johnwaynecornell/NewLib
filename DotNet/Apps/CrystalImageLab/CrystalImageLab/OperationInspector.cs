@@ -24,6 +24,16 @@ internal sealed class OperationInspector : IDisposable
     private readonly CrystalButton[] selectors;
     private readonly CrystalButton[] typesetPages, treatmentPresets;
     private int typesetPage;
+    private readonly CrystalSlider detailSlider;
+    private readonly LayoutParticipant diagnosticSummary,diagnosticTiming;
+    private RectangleF diagnosticSummaryBounds,diagnosticTimingBounds;
+    internal TypographyDiagnostics? TypesetDiagnostics {get;private set;}
+    internal CrystalSlider DetailSlider => detailSlider;
+    internal void SetTypesetDiagnostics(TypographyDiagnostics? value)
+    {
+        if(TypesetDiagnostics==value)return;
+        TypesetDiagnostics=value;redraw();
+    }
     internal bool IsTypeset => Selected is TypesetOperation;
     internal CrystalPaletteEditor TreatmentEditor => editors[operations.OfType<TypesetOperation>().Single()]
         .Single(e => e.Kind == ParameterEditorKind.Palette).Palette!;
@@ -113,6 +123,21 @@ internal sealed class OperationInspector : IDisposable
             }
             editors.Add(operation, rows.ToArray());
         }
+        var typeset=operations.OfType<TypesetOperation>().Single();
+        var detailEditor=editors[typeset].Single(e=>ReferenceEquals(e.Parameter,typeset.GeometricDetail));
+        detailSlider=new(()=> (float)typeset.GeometricDetail.Value,
+            v=>detailEditor.Commit(Math.Round((double)v,3)),.1f,4f,CrystalSliderMode.Open)
+            {Style=options.SliderStyle};
+        Host.Bind(detailSlider.Layout,detailSlider.OnDraw,detailSlider,detailSlider);
+        typeset.GeometricDetail.ValueChanged+=DetailChanged;
+        diagnosticSummary=Fill("Typeset field counts",r=>diagnosticSummaryBounds=r);
+        diagnosticTiming=Fill("Typeset field timing",r=>diagnosticTimingBounds=r);
+        Host.Bind(diagnosticSummary,canvas=>DrawText(canvas,diagnosticSummaryBounds,
+            TypesetDiagnostics is {} d?$"{d.Primitives:N0} edges · {d.Regions:N0} regions · {d.Samples:N0} samples":
+            "Geometry · waiting for a completed render",Ion.Secondary));
+        Host.Bind(diagnosticTiming,canvas=>DrawText(canvas,diagnosticTimingBounds,
+            TypesetDiagnostics is {} d?$"{(d.Preview?"Preview":"Final")} · {(d.CacheHit?"distance field cached":$"field {d.FieldMilliseconds/1000:F3} s")}":
+            "Detail is measured in source-image pixels",Ion.Violet));
         aspectGlyph = new CrystalImage(Ion.LockGlyph(true), ownsImage: true);
         aspectButton = new CrystalButton(image: aspectGlyph) { Style = Ion.Button with { Padding = new SizeF(2, 2) } };
         aspectButton.Activated += _ => ToggleAspect();
@@ -141,6 +166,7 @@ internal sealed class OperationInspector : IDisposable
         closePalette();
         WithdrawPreview();
         Selected = operation;
+        SetTypesetDiagnostics(null);
         linkError = null;
         preview = operation switch
         {
@@ -340,7 +366,7 @@ internal sealed class OperationInspector : IDisposable
         // CrossWave: two groups of up to four rows, then actions.
         if(IsTypeset)
         {
-            int content=typesetPage switch {0=>width>=800?7:10,1=>4,_=>TreatmentEditor.PreferredRows+2};
+            int content=typesetPage switch {0=>3+(count-1+(width>=800?1:0))/(width>=800?2:1)+2,1=>4,_=>TreatmentEditor.PreferredRows+2};
             return(columns,selectorRows+1+1+content+1,false,false,0);
         }
         int rows = compact ? (IsResize ? 6 : 5) : count + 1 + (IsResize ? 6 : 0);
@@ -390,6 +416,8 @@ internal sealed class OperationInspector : IDisposable
                 int cols=w>=800?2:1;
                 for(int i=0;i<rest.Length;i++) AddEditor(rest[i],i%cols*w/cols,y+i/cols*row,w/cols);
                 y+=(rest.Length+cols-1)/cols*row;
+                Add(diagnosticSummary,4,y,w-8,row);y+=row;
+                Add(diagnosticTiming,4,y,w-8,row);y+=row;
             }
             else if(typesetPage==1)
             {
@@ -462,6 +490,13 @@ internal sealed class OperationInspector : IDisposable
                 Add(editor.Layout, x + 4, top + row, width - 8, 5 * row);
                 return;
             }
+            if (editor.Parameter.Id=="geometric-detail" && IsTypeset)
+            {
+                Add(editor.Label,x+4,top,width*.43f-4,row);
+                Add(editor.Layout,x+width*.43f,top,width*.25f,row);
+                Add(detailSlider.Layout,x+width*.69f,top,width*.31f-4,row);
+                return;
+            }
             var link = LinkFor(editor.Parameter);
             bool aspectToggle = IsResize && ReferenceEquals(editor.Parameter, resize.Width);
             bool showToggle = link is { } l && ReferenceEquals(editor.Parameter, l.Pair.First);
@@ -514,10 +549,14 @@ internal sealed class OperationInspector : IDisposable
         canvas.DrawText(text, area.Left + 3, area.Top + (area.Height + font.Size) * .5f - 1, font, paint);
     }
 
+    private void DetailChanged(IParameter _) => detailSlider.Refresh();
+
     public void Dispose()
     {
+        operations.OfType<TypesetOperation>().Single().GeometricDetail.ValueChanged-=DetailChanged;
         WithdrawPreview();
         Host.Dispose();
+        detailSlider.Dispose();
         aspect.Changed -= AspectChanged;
         aspect.Dispose();
         aspectButton.Dispose(); aspectGlyph.Dispose();
@@ -579,13 +618,14 @@ internal sealed class OperationInspector : IDisposable
             string label = linked ? pair!.Name + " X/Y" : Parameter.Meta.Name;
             if (linked) label += " (relative)";
             else if (Parameter.Meta.Units is { } units) label += " (" + units + ")";
-            if (Parameter.Meta.Range is { } range) label += $"  [{Format(range.Minimum)}–{Format(range.Maximum)}]";
+            if (Parameter.Id!="geometric-detail" && Parameter.Meta.Range is { } range) label += $"  [{Format(range.Minimum)}–{Format(range.Maximum)}]";
             if (Kind == ParameterEditorKind.ActiveDocument)
                 label += ": " + ((Parameter.UntypedValue as ImageDocument)?.Title.Replace('\n', ' ').Replace('\r', ' ') ?? "not captured");
             inspector.DrawText(canvas, labelBounds, label, Ion.Foreground);
         }
 
         internal void EditText(string text) => (Field ?? throw new InvalidOperationException("Not a text editor.")).Text = text;
+        internal void Commit(double value) => ((CrystalParameterEditor)editor).TryCommit(value);
         internal void Step(int delta) => ((CrystalTextParameterEditor)editor).Step(delta);
         internal void ChooseNext() => ((CrystalChoiceParameterEditor)editor).ChooseNext();
         internal void CaptureActive() => ((ActiveDocumentEditor)editor).Capture();

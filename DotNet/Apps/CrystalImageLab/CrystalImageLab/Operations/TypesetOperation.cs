@@ -14,7 +14,10 @@ internal enum TextAnchor { Center, TopLeft }
 
 internal sealed record Typography(string Text, string Family, TextStyle Style, double Size,
     double LetterSpacing, double LineSpacing, TextAlignment Alignment, bool Fit, double Rotation, TextAnchor Anchor);
-internal sealed record TypesetSettings(Typography Typography, double X, double Y, double Opacity, PaletteDefinition Palette);
+internal sealed record TypesetSettings(Typography Typography, double X, double Y, double Opacity, PaletteDefinition Palette, double GeometricDetail = .8);
+
+/// <summary>Immutable worker-completion snapshot; never read live worker caches on the UI thread.</summary>
+internal sealed record TypographyDiagnostics(bool Preview,int Primitives,int Regions,long Samples,double FieldMilliseconds,bool CacheHit);
 
 internal sealed class TypesetOperation : ImageOperation, IDisposable
 {
@@ -31,6 +34,7 @@ internal sealed class TypesetOperation : ImageOperation, IDisposable
     internal Parameter<double> Rotation { get; }
     internal Parameter<TextAnchor> Anchor { get; }
     internal Parameter<double> Opacity { get; }
+    internal Parameter<double> GeometricDetail { get; }
     internal Parameter<PaletteDefinition> Treatment { get; }
     private readonly TypographyFieldCache preview = new(), final = new();
     internal TypesetOperation() : base("typeset","Typeset","Editable preview: drag on image; Apply renders full resolution.")
@@ -42,6 +46,7 @@ internal sealed class TypesetOperation : ImageOperation, IDisposable
         LetterSpacing=Number("letter-spacing","Letter spacing",0,-100,100,"px");
         LineSpacing=Number("line-spacing","Line spacing",1.1,.25,4,"×");
         Alignment=Choice("alignment","Alignment",TextAlignment.Center);
+        GeometricDetail=Number("geometric-detail","Geometric detail",.8,.02,32,"px");
         Fit=Register(new Parameter<bool>("fit",new("Auto fit","Shrink to 80% of canvas",true,permittedValues:[true,false])));
         X=Number("x","Horizontal position",.5,-2,3,"relative");
         Y=Number("y","Vertical position",.5,-2,3,"relative");
@@ -69,21 +74,25 @@ internal sealed class TypesetOperation : ImageOperation, IDisposable
             new(2,new(.12,.25,.45,1)),new(6,new(.5,.25,.9,1)),new(12,new(.9,.8,1,1))],-12,12,PaletteBoundary.Transparent)
     };
     internal TypesetSettings Settings => new(new(Text.Value,Family.Value,Style.Value,Size.Value,LetterSpacing.Value,
-        LineSpacing.Value,Alignment.Value,Fit.Value,Rotation.Value,Anchor.Value),X.Value,Y.Value,Opacity.Value,Treatment.Value);
+        LineSpacing.Value,Alignment.Value,Fit.Value,Rotation.Value,Anchor.Value),X.Value,Y.Value,Opacity.Value,Treatment.Value,GeometricDetail.Value);
     internal OperationExecution CapturePreview(TypesetSettings snapshot) =>
-        new("Typeset preview", source=>preview.Render(source,snapshot,true));
+        new("Typeset preview", source=>preview.Render(source,snapshot,true),()=>preview.Diagnostics);
     protected override FEisel Execute(FEisel source,OperationSnapshot v) =>
         final.Render(source,new(new(v.Get(Text),v.Get(Family),v.Get(Style),v.Get(Size),v.Get(LetterSpacing),v.Get(LineSpacing),
-            v.Get(Alignment),v.Get(Fit),v.Get(Rotation),v.Get(Anchor)),v.Get(X),v.Get(Y),v.Get(Opacity),v.Get(Treatment)),false);
+            v.Get(Alignment),v.Get(Fit),v.Get(Rotation),v.Get(Anchor)),v.Get(X),v.Get(Y),v.Get(Opacity),v.Get(Treatment),v.Get(GeometricDetail)),false);
+    protected override TypographyDiagnostics? CompletedDiagnostics() => final.Diagnostics;
     public void Dispose(){preview.Dispose();final.Dispose();}
 }
 
 /// <summary>Worker-owned geometry and compact signed distance cache; no UI renderer is shared.</summary>
-internal sealed class TypographyFieldCache(bool normalize = true, bool instrument = false) : IDisposable
+internal sealed class TypographyFieldCache(bool normalize = true, bool instrument = false, bool legacyExpansion = false, double? maxSegmentLength = null) : IDisposable
 {
     private (Typography Settings,int Width,int Height,double Scale)? key;
     private SKPath? path;
-    private PathAdapter? expanded;
+    private PathAdapter? raw, expanded;
+    private double? expandedDetail;
+    internal int ExpansionBuilds {get;private set;}
+    internal TypographyDiagnostics? Diagnostics {get;private set;}
     private sealed record FieldRegion(int X,int Y,double[,] Distances);
     private readonly record struct FieldPlan(PathAdapter Geometry,double Left,double Top,double Right,double Bottom)
     {
@@ -122,26 +131,32 @@ internal sealed class TypographyFieldCache(bool normalize = true, bool instrumen
         int x=(int)Math.Round(settings.X*w),y=(int)Math.Round(settings.Y*h);
         var next=(settings.Typography,source.Width,source.Height,scale);
         var timer=Stopwatch.StartNew(); double acquire=0,expand=0,field=0;
+        double detail=settings.GeometricDetail*scale;
+        if(!double.IsFinite(detail)||detail<=0)throw new ArgumentOutOfRangeException(nameof(settings.GeometricDetail));
+        bool cacheHit=false;
         if(key!=next)
         {
-            path?.Dispose();path=null;expanded=null;regions=null;key=null;
+            path?.Dispose();path=null;raw=expanded=null;regions=null;key=null;expandedDetail=null;
             path=Acquire(settings.Typography,source.Width,source.Height,scale);
-            acquire=timer.Elapsed.TotalMilliseconds; timer.Restart();
-            OriginalPrimitiveCount=0;
-            if(!path.IsEmpty)
-            {
-                var adapter=SkiaPathAdapter.Convert(path);
-                OriginalPrimitiveCount=adapter.pathIndex;
-                if(adapter.pathIndex!=0)expanded=adapter.Expand(.8);
-            }
-            expand=timer.Elapsed.TotalMilliseconds; key=next; GeometryBuilds++;
+            raw=path.IsEmpty?null:SkiaPathAdapter.Convert(path);
+            OriginalPrimitiveCount=raw?.pathIndex??0;
+            acquire=timer.Elapsed.TotalMilliseconds;key=next;GeometryBuilds++;
+        }
+        if(expandedDetail!=detail)
+        {
+            timer.Restart();expanded=null;regions=null;expandedDetail=null;
+            if(raw is {pathIndex:>0})
+                expanded=legacyExpansion?raw.Expand(detail):raw.Expand(detail,maxSegmentLength);
+            expand=timer.Elapsed.TotalMilliseconds;expandedDetail=detail;ExpansionBuilds++;
         }
         var palette=settings.Palette.Resolved;
         PartitionMilliseconds=NearestMilliseconds=FillMilliseconds=0;ScanStatistics=default;
         if(expanded is not null)
         {
             double? extent=ExteriorInfluence(palette);
-            double wanted=Math.Max(0,-palette.Minimum)*scale+2;
+            // Include the possible original-curve excursion outside the
+            // expanded bounds, not just the historic fixed raster padding.
+            double wanted=Math.Max(0,-palette.Minimum)*scale+Math.Max(2,detail+1);
             var view=(Left:-x,Top:-y,Right:w-x,Bottom:h-y);
             bool coversView=localCoverage || (view.Left>=coverage.Left && view.Top>=coverage.Top &&
                 view.Right<=coverage.Right && view.Bottom<=coverage.Bottom);
@@ -206,6 +221,7 @@ internal sealed class TypographyFieldCache(bool normalize = true, bool instrumen
                 regions=computedRegions.ToArray();margin=wanted;partitioned=split;
                 localCoverage=local;coverage=view;FieldBuilds++;field=timer.Elapsed.TotalMilliseconds;
             }
+            else cacheHit=true;
         }
         timer.Restart();
         var output=new FEisel(w,h);
@@ -216,6 +232,7 @@ internal sealed class TypographyFieldCache(bool normalize = true, bool instrumen
             return Composite(background,palette.Evaluate(DistanceAt(i-x,j-y)),settings.Opacity);
         });
         Milliseconds=(acquire,expand,field,timer.Elapsed.TotalMilliseconds);
+        Diagnostics=new(preview,PrimitiveCount,RegionCount,FieldSamples,field,cacheHit);
         return output;
     }
     // Glyph outlines normally close explicitly. Implicitly closed/open paths
@@ -256,7 +273,7 @@ internal sealed class TypographyFieldCache(bool normalize = true, bool instrumen
     // double grid isolates the cost of each stage without changing that policy.
     internal (double Palette,double Composition) MeasureSeparateStages(FEisel source,TypesetSettings settings)
     {
-        if(key!=(settings.Typography,source.Width,source.Height,1d))
+        if(key!=(settings.Typography,source.Width,source.Height,1d)||expandedDetail!=settings.GeometricDetail)
             throw new InvalidOperationException("Measure after rendering this full-resolution geometry.");
         int x=(int)Math.Round(settings.X*source.Width),y=(int)Math.Round(settings.Y*source.Height);
         var colors=new rgba_d[source.Height,source.Width];
@@ -333,5 +350,5 @@ internal sealed class TypographyFieldCache(bool normalize = true, bool instrumen
             foreach(var face in renderer.TypefaceCache.Values.Distinct())face.Dispose();
         }
     }
-    public void Dispose(){path?.Dispose();path=null;expanded=null;regions=null;key=null;}
+    public void Dispose(){path?.Dispose();path=null;raw=expanded=null;regions=null;key=null;expandedDetail=null;Diagnostics=null;}
 }

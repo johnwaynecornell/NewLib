@@ -6,7 +6,7 @@ using NewLib;
 namespace CrystalImageLab;
 
 internal sealed record ProcessingRequest(ImageDocument Source, string OperationId, OperationExecution Execution, TypesetSettings? Preview = null);
-internal sealed record ProcessingCompletion(ProcessingRequest Request, FEisel? Image, Exception? Error);
+internal sealed record ProcessingCompletion(ProcessingRequest Request, FEisel? Image, Exception? Error, TypographyDiagnostics? Diagnostics = null);
 
 /// <summary>One outstanding job (including unconsumed completion). No UI objects or callbacks cross this boundary.</summary>
 internal sealed class ProcessingWorker : IDisposable
@@ -69,7 +69,7 @@ internal sealed class ProcessingWorker : IDisposable
                 {
                     if (initializationError is not null) throw new InvalidOperationException("Worker initialization failed.", initializationError);
                     var result = request.Execution.Apply(request.Source.Image);
-                    completions.Enqueue(new(request, result, null));
+                    completions.Enqueue(new(request, result, null, request.Execution.Diagnostics));
                 }
                 catch (Exception error) { completions.Enqueue(new(request, null, error)); }
             }
