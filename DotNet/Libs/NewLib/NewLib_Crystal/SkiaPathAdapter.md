@@ -60,6 +60,14 @@ depth 24 and a per-curve limit of 1,048,576 emitted segments guard against
 unreasonable requests. Limits throw rather than silently returning an
 under-resolved path. These geometric guarantees assume affine matrices and
 ordinary finite coordinates; they do not bound the preceding conic approximation.
+The single-argument overload retains the original pair of equal constraints.
+For independent controls use `Expand(detail, maxSegmentLength)`:
+`Expand(.8, null)` checks only control-hull deviation from the finite chord;
+`Expand(.8, 16)` also limits each generated chord to 16 output units.
+Existing lines and circles never acquire extra subdivisions. See
+[adaptive expansion](../../../../docs/PathAdapterDetail.md) for guarantees,
+benchmarks, and optional scan counters.
+
 Use roughly 0.5–2 output pixels for experiments. Finer detail increases the
 number of nearest-distance evaluations. Re-expand the original after scaling
 up. A path without curves is returned by reference, not cloned.

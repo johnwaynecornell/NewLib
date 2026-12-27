@@ -209,3 +209,13 @@ PathAdapter now supports non-destructive Resolve, Join and finite influence
 Split. Typeset uses conservative rectangular local grids with global winding
 classification; unbounded exterior treatments stay combined. See
 [spatial normalization](PathAdapterSpatial.md) for contracts and limitations.
+
+### Adaptive geometry detail
+
+Typeset now uses flatness-only expansion by default, while core
+`Expand(detail)` preserves the historical chord cap. Source-pixel detail
+is a described parameter; preview scale adjusts effective tolerance.
+The inspector reports completed preview/final edge, region, sample and
+field timing information. Geometry detail invalidates expansion and
+fields but not acquired outlines; palette and translation can reuse
+adequate fields. See [contracts and comparisons](PathAdapterDetail.md).

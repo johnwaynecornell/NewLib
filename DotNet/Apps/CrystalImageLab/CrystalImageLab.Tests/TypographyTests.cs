@@ -321,17 +321,25 @@ public sealed class TypographyTests
             var t=panel.Inspector.Operations.OfType<TypesetOperation>().Single();
             panel.Inspector.Select(t);t.Text.Value="A";
             Wait(()=>panel.IsProcessing);
+            t.GeometricDetail.Value=2;
             t.Text.Value=""; // any old nonempty result is obsolete
             Wait(()=>panel.PreviewReady&&!panel.IsProcessing);
             Assert.All(panel.SelectedDocument!.Viewport.TypesetPreview!.m.Cast<rgba_f>(),p=>Assert.Equal(0,p.a));
+            Assert.True(panel.Inspector.TypesetDiagnostics!.Preview);
+            Assert.Equal(2,panel.Inspector.TypesetDiagnostics.Detail);
+            Assert.Equal(0,panel.Inspector.TypesetDiagnostics.Primitives);
             t.Text.Value="O";
             Wait(()=>panel.PreviewReady&&!panel.IsProcessing &&
                 panel.SelectedDocument!.Viewport.TypesetPreview!.m.Cast<rgba_f>().Any(p=>p.a>0));
+            Assert.True(panel.Inspector.TypesetDiagnostics!.Preview);
+            Assert.True(panel.Inspector.TypesetDiagnostics.Primitives>0);
             var original=panel.SelectedDocument!;
             Assert.True(panel.ApplySelectedOperation());
             Wait(()=>panel.Documents.Count==2&&!panel.IsProcessing);
             Assert.NotSame(original,panel.SelectedDocument);
             Assert.Null(panel.SelectedDocument!.Viewport.TypesetPreview);
+            Assert.False(panel.Inspector.TypesetDiagnostics!.Preview);
+            Assert.Equal(2,panel.Inspector.TypesetDiagnostics.Detail);
             Assert.False(panel.OnCloseRequested()); panel.KeepOpen();
             void Wait(Func<bool> condition)
             {

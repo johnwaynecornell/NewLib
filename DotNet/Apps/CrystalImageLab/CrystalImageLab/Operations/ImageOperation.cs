@@ -29,9 +29,10 @@ internal abstract class ImageOperation(string id, string name, string descriptio
             values.Add(p.Id, value);
         }
         var snapshot = new OperationSnapshot(values);
-        return new(Describe(snapshot), source => Execute(source, snapshot));
+        return new(Describe(snapshot), source => Execute(source, snapshot), CompletedDiagnostics);
     }
 
+    protected virtual TypographyDiagnostics? CompletedDiagnostics() => null;
     protected virtual string Describe(OperationSnapshot values) => Name;
     protected abstract FEisel Execute(FEisel source, OperationSnapshot values);
 }
@@ -42,9 +43,10 @@ internal sealed class OperationSnapshot(Dictionary<string, object?> values)
     internal T Get<T>(Parameter<T> parameter) => (T)captured[parameter.Id]!;
 }
 
-internal sealed class OperationExecution(string title, Func<FEisel, FEisel> execute)
+internal sealed class OperationExecution(string title, Func<FEisel, FEisel> execute, Func<TypographyDiagnostics?>? diagnostics = null)
 {
     internal string Title { get; } = title;
+    internal TypographyDiagnostics? Diagnostics => diagnostics?.Invoke();
     internal FEisel Apply(FEisel source)
     {
         ArgumentNullException.ThrowIfNull(source);

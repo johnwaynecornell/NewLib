@@ -312,5 +312,7 @@ the source and generates an independent floating-point document on Apply.
 It uses Skia font outlines, PathAdapter distance fields and arbitrary-domain
 palettes for contour, interior and exterior artistic treatments. Wide windows
 place the three-page inspector beside the image; drag to position the artwork.
+Use Geometric detail in Typography to trade curve fidelity for fewer edges,
+with completed field counts and timing shown alongside the numeric editor.
 See [the typography guide](Typography.md) for controls, field caching, limits,
 headless specimens and the Wayland/Windows smoke checklist.

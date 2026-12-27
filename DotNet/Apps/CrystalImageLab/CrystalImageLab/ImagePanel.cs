@@ -242,6 +242,7 @@ internal sealed class ImagePanel : ICrystalPanel
             var operation = Inspector.Selected;
             var execution = operation.Capture();
             if (!processing.TrySubmit(new(source, operation.Id, execution))) return false;
+            if(operation is TypesetOperation)Inspector.SetTypesetDiagnostics(null);
             processingLabel = execution.Title + " on " + source.Title;
             Host.Cursor = orbit.Provider;
             UpdateInspector();
@@ -283,6 +284,7 @@ internal sealed class ImagePanel : ICrystalPanel
                     previewDocument=done.Request.Source;
                     previewDocument.Viewport.TypesetPreview=done.Image;
                     previewDocument.Viewport.TypesetPreviewShift=default; publishedPreview=snapshot;
+                    Inspector.SetTypesetDiagnostics(done.Diagnostics);
                     ShowStatus("Editable Typeset preview • drag to position • Apply for full resolution");
                 }
             }
@@ -299,6 +301,8 @@ internal sealed class ImagePanel : ICrystalPanel
                 AddDocument(document);
                 if(done.Request.OperationId=="typeset" && Inspector.Selected is TypesetOperation current)
                     suppressPreview=(document,current.Settings);
+                if(done.Request.OperationId=="typeset" && Inspector.Selected is TypesetOperation)
+                    Inspector.SetTypesetDiagnostics(done.Diagnostics);
                 ShowStatus("Generated " + document.Title + ". Source unchanged.");
             }
             catch (Exception creationError) { Report("Could not create result document: " + creationError.Message, true); }
@@ -332,6 +336,7 @@ internal sealed class ImagePanel : ICrystalPanel
         suppressPreview=null;
         if(previewDesired!=desired)
         {
+            Inspector.SetTypesetDiagnostics(null);
             previewDesired=desired; previewChangedAt=Environment.TickCount64;
             if(previewDocument!=doc)ClearPreview();
             else if(PreviewReady){ShiftPreview(doc,desired.Item2);ShowStatus("Updating editable Typeset preview…");}
@@ -432,6 +437,7 @@ internal sealed class ImagePanel : ICrystalPanel
     private void SelectedChanged()
     {
         palette.Cancel();
+        Inspector.SetTypesetDiagnostics(null);
         ClearPreview(); previewRequested=previewDesired=null;
         CancelDiscard();
         if (previousDocument is { } old) old.ExportPath = output.Text;

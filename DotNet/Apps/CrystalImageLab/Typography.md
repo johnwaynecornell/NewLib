@@ -49,7 +49,9 @@ metrics define line spacing. A 512 UTF-16 unit limit bounds accidental work.
 
 Skia paths retain winding classification and holes; independent glyph
 contours are combined in a winding path. NewLib_Skia.SkiaPathAdapter copies
-the paths; Expand uses an output-space 0.8-pixel chord/control hull tolerance.
+the paths. Typeset uses adaptive `Expand(detail, null)` at the selected
+geometric tolerance; the default is 0.8 source-image pixels. The original
+single-argument overload is unchanged for existing consumers.
 PathAdapter.ComputeDistances computes directed nearest distance with prepared
 primitives and consecutive conservative bounding groups, preserving original
 candidate order and near-tie rules. The worker classifies each integer point
@@ -57,14 +59,15 @@ with the retained SKPath fill rule; magnitude is converted into source pixels
 and sign is positive inside. This does not change historical PathAdapter.mv.
 
 The worker owns independent preview and final field caches, keyed by immutable
-typography configuration, source dimensions and preview scale. The cache
+typography configuration, source dimensions and preview scale. Unexpanded
+geometry is retained independently of the expanded-detail key. The cache
 contains disjoint local integer distance grids (double, 8 bytes/sample).
 For a transparent lower endpoint or a held endpoint with zero alpha, the
 conservative exterior influence is max(0, -minimum resolved palette position),
 in source pixels. For a visible held endpoint it is unbounded. The worker
 uses [PathAdapter.Split](../../../docs/PathAdapterSpatial.md) for finite
-influence, with a two-grid-pixel expansion/classification guard and another
-two pixels in the partition test to keep rounded raster rectangles disjoint.
+influence, with a guard of max(2, detail in grid pixels + 1) and another two pixels
+in the partition test to keep rounded raster rectangles disjoint.
 Only explicitly closed expanded line chains qualify. All samples use global
 Skia fill classification; a filled point inside a closed contour cannot
 reach an independent region without crossing its own boundary. Nested holes
@@ -82,6 +85,40 @@ field allocation is capped at 8 Mi samples; if it exceeds that budget, each
 region is intersected with the destination and the aggregate checked again.
 Clipped fields are rebuilt when movement requires newly exposed coverage.
 No field is claimed to provide a distance outside its computed rectangle.
+
+## Geometric detail
+
+On the Typography page, the **Geometric detail (px)** numeric field is the
+authoritative value (0.02–32 source-image pixels). Its open slider interacts
+over 0.1–4; values outside that interval remain valid and are projected to
+the appropriate endpoint in the extended color. Slider gestures only
+propose values, while text preserves double precision. Defaults restores 0.8.
+
+Preview expansion uses detail multiplied by preview scale, so both preview
+and final approximate geometry to the same source-space tolerance. The
+preview raster still has fewer samples, so fine detail may not be visible
+until Apply. Editing detail re-expands the retained raw geometry and
+invalidates fields; changing text, font or output scale also reacquires
+outlines. Moving or recoloring continues to reuse adequate cached fields.
+The guard grows for coarse detail to cover original curve excursions.
+
+The two diagnostic rows show the completed render's edge/region/sample
+counts and preview/final identity, actual detail and field time (or cache
+hit). Counts are for the retained local grids, not the full destination;
+each distance sample is one double. Pending and obsolete preview results
+do not publish new metrics. These are lightweight stage timings, not
+per-candidate instrumentation.
+
+Small glyphs, thin strokes, tight counters and narrow bands near zero can
+look different when the approximation becomes coarse: signed distance
+uses the expanded boundary magnitude but the original Skia winding still
+determines the sign, even if the chord has crossed it. No implicit fill
+polygon substitution takes place. Choose finer detail for precision or
+coarser detail for intentionally angular treatments. A geometric tolerance
+does not bound RGBA differences independently of palette slope.
+
+See [adaptive expansion](../../../docs/PathAdapterDetail.md) for the
+geometric guarantee and comparative measurements.
 
 ## Responsiveness and ownership
 

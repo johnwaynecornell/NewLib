@@ -6,9 +6,9 @@ using NewLib_Skia;
 using PathArtSpecimen;
 using SkiaSharp;
 
-if (args.Length is < 1 or > 4 || (args.Length == 4 && args[3] != "--regions"))
+if (args.Length is < 1 or > 4 || (args.Length == 4 && args[3] is not ("--regions" or "--detail")))
 {
-    Console.WriteLine("Usage: PathArtSpecimen OUTPUT_DIRECTORY [FONT_FAMILY] [WORKERS (0=serial)] [--regions]");
+    Console.WriteLine("Usage: PathArtSpecimen OUTPUT_DIRECTORY [FONT_FAMILY] [WORKERS (0=serial)] [--regions|--detail]");
     return;
 }
 string directory = args[0];
@@ -63,7 +63,8 @@ try
     if (workers > 0) _Threading.Batch.batch = new _Threading.Batch(workers);
     Render(lettering, (int)Math.Ceiling(pen + 20), 154, "lettering.png", true);
     Render(ornament, 320, 250, "ornament.png", false);
-    if (args.Length == 4) RegionSpecimen.Render(directory, sampleFace);
+    if (args.Length == 4 && args[3]=="--regions") RegionSpecimen.Render(directory, sampleFace);
+    if (args.Length == 4 && args[3]=="--detail") DetailSpecimen.Render(directory, sampleFace, ornament);
 }
 finally
 {
