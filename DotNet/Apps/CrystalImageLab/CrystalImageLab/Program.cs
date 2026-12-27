@@ -8,7 +8,7 @@ internal static class Program
     [STAThread]
     private static int Main(string[] args)
     {
-        const string usage = "CrystalImageLab [IMAGE_PATH] [--workers N]\nCrystalImageLab --typography-specimen NEW_OUTPUT_DIRECTORY [WORKERS]\nCrystalImageLab --typography-regions [WORKERS]\nCrystalImageLab --typography-detail [WORKERS]";
+        const string usage = "CrystalImageLab [IMAGE_PATH] [--workers N]\nCrystalImageLab --typography-specimen NEW_OUTPUT_DIRECTORY [WORKERS]\nCrystalImageLab --typography-regions [WORKERS]\nCrystalImageLab --typography-detail [WORKERS] [--compact]";
         if(args.Length is 2 or 3 && args[0]=="--typography-specimen")
         {
             int count=0;
@@ -21,11 +21,11 @@ internal static class Program
             if(args.Length==2&&(!int.TryParse(args[1],out count)||count is <0 or >64)){Console.Error.WriteLine(usage);return 2;}
             return TypographySpecimen.CompareRegions(count);
         }
-        if(args.Length is 1 or 2 && args[0]=="--typography-detail")
+        if(args.Length is >=1 and <=3 && args[0]=="--typography-detail")
         {
             int count=0;
-            if(args.Length==2&&(!int.TryParse(args[1],out count)||count is <0 or >64)){Console.Error.WriteLine(usage);return 2;}
-            return TypographySpecimen.CompareDetail(count);
+            if((args.Length>=2&&(!int.TryParse(args[1],out count)||count is <0 or >64)) || (args.Length==3&&args[2]!="--compact")){Console.Error.WriteLine(usage);return 2;}
+            return TypographySpecimen.CompareDetail(count,args.Length==3);
         }
         if (args is ["--help"] or ["-h"])
         {

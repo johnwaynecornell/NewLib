@@ -40,7 +40,7 @@ internal static class TypographySpecimen
                 FEisel? baseline=null;
                 foreach(bool split in new[]{false,true})
                 {
-                    using var cache=new TypographyFieldCache(split);
+                    using var cache=new TypographyFieldCache(split,legacyExpansion:true);
                     var timer=System.Diagnostics.Stopwatch.StartNew();
                     var result=cache.Render(source,settings,false);
                     var total=timer.Elapsed.TotalMilliseconds;
@@ -69,30 +69,52 @@ internal static class TypographySpecimen
         }
     }
 
-    internal static int CompareDetail(int workers)
+    internal static int CompareDetail(int workers,bool compact)
     {
         _Threading.Batch? batch=null;
         try
         {
             if(workers>1)_Threading.Batch.batch=batch=new(workers);
             using var op=new TypesetOperation();
-            var source=new FEisel(1024,1024);source.Fill(new rgba_f(.1f,.2f,.3f,.4f));
+            var source=new FEisel(compact?400:1024,compact?320:1024);source.Fill(new rgba_f(.1f,.2f,.3f,.4f));
             var settings=op.Settings with {Typography=op.Settings.Typography with
-                {Text=string.Join("\n",Enumerable.Repeat("NewAge  OB",12)),Size=46,Fit=false,LineSpacing=1.05},
-                Palette=TypesetOperation.Preset(2)};
+                {Text=compact?"A B\n\nO Q":string.Join("\n",Enumerable.Repeat("NewAge  OB",12)),
+                    Size=46,Fit=false,LineSpacing=1.05},Palette=TypesetOperation.Preset(2)};
             using(var warm=new TypographyFieldCache())warm.Render(source,settings with
                 {Typography=settings.Typography with{Text="O"}},true);
-            Console.WriteLine($"Detail stress: 1024x1024, 12 lines, {workers} workers");
-            foreach(bool split in new[]{false,true})
+            Console.WriteLine($"Detail {(compact?"compact":"stress")}: {source.Width}x{source.Height}, {workers} workers");
+            FEisel? baseline=null;
+            foreach(var (name,split,legacy,max) in new (string,bool,bool,double?)[]{
+                ("Legacy joined",false,true,null),("Legacy split",true,true,null),
+                ("Adaptive joined",false,false,null),("Adaptive split",true,false,null),
+                ("Max 16 split",true,false,16)})
             {
-                using var cache=new TypographyFieldCache(split);
+                using var cache=new TypographyFieldCache(split,false,legacy,max);
                 var timer=System.Diagnostics.Stopwatch.StartNew();
-                cache.Render(source,settings,false);
+                var result=cache.Render(source,settings,false);
                 var total=timer.Elapsed.TotalMilliseconds;var m=cache.Milliseconds;
-                Console.WriteLine($"Legacy {(split?"split":"joined")}: raw {cache.OriginalPrimitiveCount}, expanded {cache.PrimitiveCount}, regions {cache.RegionCount}, samples {cache.FieldSamples}, acquire {m.Geometry:F2}, expand {m.Expansion:F2}, plan {cache.PartitionMilliseconds:F2}, nearest {cache.NearestMilliseconds:F2}, fill {cache.FillMilliseconds:F2}, field {m.Field:F2}, paint {m.Treatment:F2}, total {total:F2} ms");
-                using var diagnostic=new TypographyFieldCache(split,true);
-                diagnostic.Render(source,settings,false);
-                Console.WriteLine($"Counters: {diagnostic.ScanStatistics}");
+                Console.WriteLine($"{name}: raw {cache.OriginalPrimitiveCount}, expanded {cache.PrimitiveCount}, regions {cache.RegionCount}, samples {cache.FieldSamples}, acquire {m.Geometry:F2}, expand {m.Expansion:F2}, plan {cache.PartitionMilliseconds:F2}, nearest {cache.NearestMilliseconds:F2}, fill {cache.FillMilliseconds:F2}, field {m.Field:F2}, paint {m.Treatment:F2}, total {total:F2} ms");
+                if(baseline is null)baseline=result;
+                else
+                {
+                    double largest=0,sum=0;
+                    for(int y=0;y<source.Height;y++)for(int x=0;x<source.Width;x++)
+                    {
+                        var a=baseline.m[y,x];var b=result.m[y,x];
+                        double r=Math.Abs(a.r-b.r),g=Math.Abs(a.g-b.g),bl=Math.Abs(a.b-b.b),alpha=Math.Abs(a.a-b.a);
+                        largest=Math.Max(largest,Math.Max(Math.Max(r,g),Math.Max(bl,alpha)));sum+=r+g+bl+alpha;
+                    }
+                    Console.WriteLine($"RGBA differences: max {largest:G6}, mean {sum/(4L*source.Width*source.Height):G6}");
+                }
+                // Stress legacy counts have a costly independent baseline run; for
+                // repeatable comparative counts use the compact specimen or measure
+                // the optimized stress configurations.
+                if(compact || !legacy)
+                {
+                    using var diagnostic=new TypographyFieldCache(split,true,legacy,max);
+                    diagnostic.Render(source,settings,false);
+                    Console.WriteLine($"Counters: {diagnostic.ScanStatistics}");
+                }
             }
             return 0;
         }

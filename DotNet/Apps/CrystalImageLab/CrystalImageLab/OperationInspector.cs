@@ -136,7 +136,7 @@ internal sealed class OperationInspector : IDisposable
             TypesetDiagnostics is {} d?$"{d.Primitives:N0} edges · {d.Regions:N0} regions · {d.Samples:N0} samples":
             "Geometry · waiting for a completed render",Ion.Secondary));
         Host.Bind(diagnosticTiming,canvas=>DrawText(canvas,diagnosticTimingBounds,
-            TypesetDiagnostics is {} d?$"{(d.Preview?"Preview":"Final")} · {(d.CacheHit?"distance field cached":$"field {d.FieldMilliseconds/1000:F3} s")}":
+            TypesetDiagnostics is {} d?$"{(d.Preview?"Preview":"Final")} · {d.Detail:G3} px · {(d.CacheHit?"distance field cached":$"field {d.FieldMilliseconds/1000:F3} s")}":
             "Detail is measured in source-image pixels",Ion.Violet));
         aspectGlyph = new CrystalImage(Ion.LockGlyph(true), ownsImage: true);
         aspectButton = new CrystalButton(image: aspectGlyph) { Style = Ion.Button with { Padding = new SizeF(2, 2) } };

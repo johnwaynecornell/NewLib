@@ -17,7 +17,7 @@ internal sealed record Typography(string Text, string Family, TextStyle Style, d
 internal sealed record TypesetSettings(Typography Typography, double X, double Y, double Opacity, PaletteDefinition Palette, double GeometricDetail = .8);
 
 /// <summary>Immutable worker-completion snapshot; never read live worker caches on the UI thread.</summary>
-internal sealed record TypographyDiagnostics(bool Preview,int Primitives,int Regions,long Samples,double FieldMilliseconds,bool CacheHit);
+internal sealed record TypographyDiagnostics(bool Preview,double Detail,int Primitives,int Regions,long Samples,double FieldMilliseconds,bool CacheHit);
 
 internal sealed class TypesetOperation : ImageOperation, IDisposable
 {
@@ -232,7 +232,7 @@ internal sealed class TypographyFieldCache(bool normalize = true, bool instrumen
             return Composite(background,palette.Evaluate(DistanceAt(i-x,j-y)),settings.Opacity);
         });
         Milliseconds=(acquire,expand,field,timer.Elapsed.TotalMilliseconds);
-        Diagnostics=new(preview,PrimitiveCount,RegionCount,FieldSamples,field,cacheHit);
+        Diagnostics=new(preview,settings.GeometricDetail,PrimitiveCount,RegionCount,FieldSamples,field,cacheHit);
         return output;
     }
     // Glyph outlines normally close explicitly. Implicitly closed/open paths
