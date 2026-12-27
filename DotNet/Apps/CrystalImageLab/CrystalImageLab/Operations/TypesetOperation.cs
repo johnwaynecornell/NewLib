@@ -79,14 +79,33 @@ internal sealed class TypesetOperation : ImageOperation, IDisposable
 }
 
 /// <summary>Worker-owned geometry and compact signed distance cache; no UI renderer is shared.</summary>
-internal sealed class TypographyFieldCache : IDisposable
+internal sealed class TypographyFieldCache(bool normalize = true) : IDisposable
 {
     private (Typography Settings,int Width,int Height,double Scale)? key;
     private SKPath? path;
     private PathAdapter? expanded;
-    private double[,]? distances;
-    private int ox,oy;
+    private sealed record FieldRegion(int X,int Y,double[,] Distances);
+    private readonly record struct FieldPlan(PathAdapter Geometry,double Left,double Top,double Right,double Bottom)
+    {
+        public double Samples => Math.Max(0,Right-Left)*Math.Max(0,Bottom-Top);
+        public bool Fits => Left>=int.MinValue&&Top>=int.MinValue&&Right<=int.MaxValue&&Bottom<=int.MaxValue;
+        public FieldPlan Clip(int left,int top,int right,int bottom) => this with
+        {
+            Left=Math.Max(Left,left),Top=Math.Max(Top,top),
+            Right=Math.Min(Right,right),Bottom=Math.Min(Bottom,bottom)
+        };
+    }
+    private FieldRegion[]? regions;
     private double margin;
+    private bool partitioned, localCoverage;
+    private (int Left,int Top,int Right,int Bottom) coverage;
+    internal int RegionCount => regions?.Length ?? 0;
+    internal long FieldSamples => regions?.Sum(r=>r.Distances.LongLength) ?? 0;
+    internal int PrimitiveCount => expanded?.pathIndex ?? 0;
+    internal double PartitionMilliseconds {get;private set;}
+    internal static double? ExteriorInfluence(ResolvedPalette palette) =>
+        palette.Lower==PaletteBoundary.Hold && palette.Stops[0].Color.a!=0
+            ? null : Math.Max(0,-palette.Minimum);
     internal int GeometryBuilds {get;private set;}
     internal int FieldBuilds {get;private set;}
     internal (double Geometry,double Expansion,double Field,double Treatment) Milliseconds {get;private set;}
@@ -101,7 +120,7 @@ internal sealed class TypographyFieldCache : IDisposable
         var timer=Stopwatch.StartNew(); double acquire=0,expand=0,field=0;
         if(key!=next)
         {
-            path?.Dispose();path=null;expanded=null;distances=null;key=null;
+            path?.Dispose();path=null;expanded=null;regions=null;key=null;
             path=Acquire(settings.Typography,source.Width,source.Height,scale);
             acquire=timer.Elapsed.TotalMilliseconds; timer.Restart();
             if(!path.IsEmpty)
@@ -112,32 +131,65 @@ internal sealed class TypographyFieldCache : IDisposable
             expand=timer.Elapsed.TotalMilliseconds; key=next; GeometryBuilds++;
         }
         var palette=settings.Palette.Resolved;
+        PartitionMilliseconds=0;
         if(expanded is not null)
         {
-            var b=path!.Bounds;
+            double? extent=ExteriorInfluence(palette);
             double wanted=Math.Max(0,-palette.Minimum)*scale+2;
-            // Use a translation-independent local field when possible; large auras
-            // only require samples inside the actual destination.
-            double l=Math.Floor(b.Left-wanted),t=Math.Floor(b.Top-wanted),
-                r=Math.Ceiling(b.Right+wanted)+1,bot=Math.Ceiling(b.Bottom+wanted)+1;
-            bool local=(r-l)*(bot-t)<=MaximumSamples&&l>=int.MinValue&&r<=int.MaxValue&&t>=int.MinValue&&bot<=int.MaxValue;
-            if(!local){l=Math.Max(l,-x);t=Math.Max(t,-y);r=Math.Min(r,w-x);bot=Math.Min(bot,h-y);}
-            if(r>l&&bot>t)
+            var view=(Left:-x,Top:-y,Right:w-x,Bottom:h-y);
+            bool coversView=localCoverage || (view.Left>=coverage.Left && view.Top>=coverage.Top &&
+                view.Right<=coverage.Right && view.Bottom<=coverage.Bottom);
+            if(regions is null || margin<wanted || !coversView || (partitioned && extent is null))
             {
-                int left=(int)l,top=(int)t,fw=checked((int)(r-l)),fh=checked((int)(bot-t));
-                if((long)fw*fh>MaximumSamples)throw new InvalidOperationException("Typography field exceeds 8 Mi samples; reduce canvas or aura.");
-                if(distances is null||margin<wanted||left<ox||top<oy||r>ox+distances.GetLength(1)||bot>oy+distances.GetLength(0))
+                timer.Restart();
+                // Closed outlines allow interior distances to stay local: any ray
+                // towards a different disjoint region crosses the enclosing contour.
+                // Reserve extra space for the integer grid and expansion tolerance.
+                var parts=normalize && extent.HasValue && ClosedChains(expanded)
+                    ? expanded.Split(wanted+2) : new[]{expanded};
+                bool split=parts.Length>1;
+                var plans=new List<FieldPlan>(parts.Length);
+                foreach(var part in parts)
                 {
-                    timer.Restart();
-                    var computed=expanded.ComputeDistances(fw,fh,left,top);
-                    // SKPath fill classification is kept on the owning thread.
+                    double l,t,r,b;
+                    if(split)
+                    {
+                        part.OutputBoundingBox(out var lo,out var hi);
+                        l=lo.x;t=lo.y;r=hi.x;b=hi.y;
+                    }
+                    else
+                    {
+                        var bounds=path!.Bounds;
+                        l=bounds.Left;t=bounds.Top;r=bounds.Right;b=bounds.Bottom;
+                    }
+                    plans.Add(new(part,Math.Floor(l-wanted),Math.Floor(t-wanted),
+                        Math.Ceiling(r+wanted)+1,Math.Ceiling(b+wanted)+1));
+                }
+                bool local=plans.All(p=>p.Fits)&&plans.Sum(p=>p.Samples)<=MaximumSamples;
+                if(!local)
+                    plans=plans.Select(p=>p.Clip(view.Left,view.Top,view.Right,view.Bottom)).ToList();
+                plans.RemoveAll(p=>p.Right<=p.Left||p.Bottom<=p.Top);
+                if(plans.Sum(p=>p.Samples)>MaximumSamples)
+                    throw new InvalidOperationException("Typography field exceeds 8 Mi samples; reduce canvas or aura.");
+                PartitionMilliseconds=timer.Elapsed.TotalMilliseconds;
+                timer.Restart();
+                var computedRegions=new List<FieldRegion>(plans.Count);
+                foreach(var plan in plans)
+                {
+                    int left=(int)plan.Left,top=(int)plan.Top,fw=checked((int)(plan.Right-plan.Left)),
+                        fh=checked((int)(plan.Bottom-plan.Top));
+                    var computed=plan.Geometry.ComputeDistances(fw,fh,left,top);
+                    // Classification always uses the entire original Skia path and
+                    // its fill rule, not separately classified/composited contours.
                     for(int j=0;j<fh;j++)for(int i=0;i<fw;i++)
                     {
                         double d=Math.Abs(computed[j,i])/scale;
-                        computed[j,i]=path.Contains(left+i,top+j)?d:-d;
+                        computed[j,i]=path!.Contains(left+i,top+j)?d:-d;
                     }
-                    distances=computed;ox=left;oy=top;margin=wanted;FieldBuilds++;field=timer.Elapsed.TotalMilliseconds;
+                    computedRegions.Add(new(left,top,computed));
                 }
+                regions=computedRegions.ToArray();margin=wanted;partitioned=split;
+                localCoverage=local;coverage=view;FieldBuilds++;field=timer.Elapsed.TotalMilliseconds;
             }
         }
         timer.Restart();
@@ -151,12 +203,38 @@ internal sealed class TypographyFieldCache : IDisposable
         Milliseconds=(acquire,expand,field,timer.Elapsed.TotalMilliseconds);
         return output;
     }
+    // Glyph outlines normally close explicitly. Implicitly closed/open paths
+    // retain the original unsplit evaluation rather than assuming independence.
+    private static bool ClosedChains(PathAdapter geometry)
+    {
+        Pnt2D_d start=default, end=default;
+        bool active=false;
+        for(int i=0;i<geometry.pathIndex;i++)
+        {
+            var p=geometry.path[i];
+            if(p.type!=PathAdapter.dPathEntry.EType.Line)return false;
+            if(!active||!p.A.Equals(end))
+            {
+                if(active&&!start.Equals(end))return false;
+                start=p.A;active=true;
+            }
+            end=p.B;
+        }
+        return !active||start.Equals(end);
+    }
+
     private double DistanceAt(int x,int y)
     {
-        var retained=distances;
-        int ix=x-ox,iy=y-oy;
-        return retained is not null&&(uint)ix<(uint)retained.GetLength(1)&&(uint)iy<(uint)retained.GetLength(0)
-            ?retained[iy,ix]:double.NegativeInfinity;
+        if(regions is not null)
+            foreach(var region in regions)
+            {
+                long ix=(long)x-region.X,iy=(long)y-region.Y;
+                if(ix>=0&&iy>=0&&ix<region.Distances.GetLength(1)&&iy<region.Distances.GetLength(0))
+                    return region.Distances[(int)iy,(int)ix];
+            }
+        // Out of coverage all finite treatments are transparent, and for a
+        // visible held lower endpoint only that constant endpoint contributes.
+        return double.NegativeInfinity;
     }
 
     // Specimen-only measurement. Production fuses these passes; this temporary
@@ -240,5 +318,5 @@ internal sealed class TypographyFieldCache : IDisposable
             foreach(var face in renderer.TypefaceCache.Values.Distinct())face.Dispose();
         }
     }
-    public void Dispose(){path?.Dispose();path=null;expanded=null;distances=null;key=null;}
+    public void Dispose(){path?.Dispose();path=null;expanded=null;regions=null;key=null;}
 }

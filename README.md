@@ -1,6 +1,8 @@
 # NewLib
 
-[New · Artistic typography](NOTICE.20261223.ArtisticTypography.md) — distance-field lettering and arbitrary-domain palettes.
+[New · PathAdapter spatial normalization](docs/PathAdapterSpatial.md) — resolved geometry, composition and conservative influence grouping.
+
+[Artistic typography](NOTICE.20261223.ArtisticTypography.md) — distance-field lettering and arbitrary-domain palettes.
 
 [New · CrystalKaleidoscope — Living Light](NOTICE.20261223.CrystalKaleidoscope.md) — an interactive generative art instrument.
 

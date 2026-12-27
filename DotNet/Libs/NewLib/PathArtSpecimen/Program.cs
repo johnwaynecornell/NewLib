@@ -6,14 +6,14 @@ using NewLib_Skia;
 using PathArtSpecimen;
 using SkiaSharp;
 
-if (args.Length is < 1 or > 3)
+if (args.Length is < 1 or > 4 || (args.Length == 4 && args[3] != "--regions"))
 {
-    Console.WriteLine("Usage: PathArtSpecimen OUTPUT_DIRECTORY [FONT_FAMILY] [WORKERS (0=serial)]");
+    Console.WriteLine("Usage: PathArtSpecimen OUTPUT_DIRECTORY [FONT_FAMILY] [WORKERS (0=serial)] [--regions]");
     return;
 }
 string directory = args[0];
 Directory.CreateDirectory(directory);
-int workers = args.Length == 3 ? int.Parse(args[2]) : 0;
+int workers = args.Length >= 3 ? int.Parse(args[2]) : 0;
 if (workers < 0 || workers > 64) throw new ArgumentOutOfRangeException(nameof(workers));
 using var fallback = new CrystalFontFileFallback(
     (Environment.GetEnvironmentVariable("PATH_ART_FONT_FILES") ?? "")
@@ -63,6 +63,7 @@ try
     if (workers > 0) _Threading.Batch.batch = new _Threading.Batch(workers);
     Render(lettering, (int)Math.Ceiling(pen + 20), 154, "lettering.png", true);
     Render(ornament, 320, 250, "ornament.png", false);
+    if (args.Length == 4) RegionSpecimen.Render(directory, sampleFace);
 }
 finally
 {

@@ -9,6 +9,66 @@ namespace CrystalImageLab;
 /// <summary>Window-free reproducible artistic specimen and phase timings.</summary>
 internal static class TypographySpecimen
 {
+    internal static int CompareRegions(int workers)
+    {
+        _Threading.Batch? batch=null;
+        try
+        {
+            if(workers>0)_Threading.Batch.batch=batch=new(workers);
+            using var op=new TypesetOperation();
+            var source=new FEisel(400,320);source.Fill(new rgba_f(.1f,.2f,.3f,.4f));
+            var baseSettings=op.Settings with{Typography=op.Settings.Typography with
+                {Text="O\n\nO",Size=54,Fit=false,LineSpacing=1.1}};
+            // Warm the font/Skia and managed execution paths before timing.
+            using(var warm=new TypographyFieldCache())warm.Render(source,baseSettings,true);
+            var held=TypesetOperation.Preset(2).WithStops([
+                new(-5,new(.2,.4,.6,.3)),new(0,new(.9,.8,.7,.8)),new(10,new(1,.5,.2,1))])
+                .WithBoundaries(PaletteBoundary.Hold,PaletteBoundary.Hold);
+            var cases=new[]{
+                ("Separated / small",baseSettings with{Palette=TypesetOperation.Preset(2)}),
+                ("Separated / large",baseSettings with{Palette=new PaletteDefinition([
+                    new(-100,new(.1,.4,.8,0)),new(0,new(.9,.9,1,.8)),new(10,new(1,.5,.2,1))],
+                    -100,10,PaletteBoundary.Transparent)}),
+                ("Dense / nested",baseSettings with{Typography=baseSettings.Typography with
+                    {Text="BOBOBO",LetterSpacing=-3},Palette=TypesetOperation.Preset(0)}),
+                ("Unbounded",baseSettings with{Palette=held})
+            };
+            Console.WriteLine($"Typography region comparison ({workers} workers, 400x320):");
+            Console.WriteLine("Case | Mode | Regions | Primitives | Samples | Acquire ms | Expand ms | Plan ms | Field ms | Paint ms | Total ms");
+            foreach(var (name,settings) in cases)
+            {
+                FEisel? baseline=null;
+                foreach(bool split in new[]{false,true})
+                {
+                    using var cache=new TypographyFieldCache(split);
+                    var timer=System.Diagnostics.Stopwatch.StartNew();
+                    var result=cache.Render(source,settings,false);
+                    var total=timer.Elapsed.TotalMilliseconds;
+                    var m=cache.Milliseconds;
+                    Console.WriteLine($"{name} | {(split?"normalized":"combined")} | {cache.RegionCount} | {cache.PrimitiveCount} | {cache.FieldSamples} | {m.Geometry:F2} | {m.Expansion:F2} | {cache.PartitionMilliseconds:F2} | {m.Field:F2} | {m.Treatment:F2} | {total:F2}");
+                    if(baseline is null)baseline=result;
+                    else
+                    {
+                        double max=0;
+                        for(int y=0;y<source.Height;y++)for(int x=0;x<source.Width;x++)
+                        {
+                            var a=baseline.m[y,x];var b=result.m[y,x];
+                            max=Math.Max(max,Math.Max(Math.Abs(a.a-b.a),Math.Max(Math.Abs(a.r-b.r),
+                                Math.Max(Math.Abs(a.g-b.g),Math.Abs(a.b-b.b)))));
+                        }
+                        Console.WriteLine($"Maximum channel difference: {max:G6}");
+                    }
+                }
+            }
+            return 0;
+        }
+        finally
+        {
+            _Threading.Batch.batch=null;
+            if(batch is not null){batch.Exit();batch.Complete?.Dispose();batch.Initiate.Dispose();}
+        }
+    }
+
     internal static int Run(string directory,int workers)
     {
         Directory.CreateDirectory(directory);

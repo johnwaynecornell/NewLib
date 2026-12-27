@@ -57,18 +57,31 @@ with the retained SKPath fill rule; magnitude is converted into source pixels
 and sign is positive inside. This does not change historical PathAdapter.mv.
 
 The worker owns independent preview and final field caches, keyed by immutable
-typography configuration, source dimensions and preview scale. The local
-integer distance grid uses double (8 bytes/sample instead of dpdata) with
-origin and coverage. Empty outline geometry contributes nothing. Position,
-palette colors, opacity and endpoint policy do not invalidate adequate
-coverage. Stop edits that need a farther exterior expand field coverage;
-geometry is retained. Smaller regions reuse larger existing caches. When
-the full local field exceeds 8 Mi samples, generation intersects it with the
-destination; if the intersection still exceeds that budget it reports an error.
-A far exterior sample outside adequate computed coverage uses the lower
-endpoint policy, not a fabricated numerical distance. The full document
-remains affected for Hold. Large canvas/auras can require a clipped
-recomputation when moving; this is not an unbounded field cache.
+typography configuration, source dimensions and preview scale. The cache
+contains disjoint local integer distance grids (double, 8 bytes/sample).
+For a transparent lower endpoint or a held endpoint with zero alpha, the
+conservative exterior influence is max(0, -minimum resolved palette position),
+in source pixels. For a visible held endpoint it is unbounded. The worker
+uses [PathAdapter.Split](../../../docs/PathAdapterSpatial.md) for finite
+influence, with a two-grid-pixel expansion/classification guard and another
+two pixels in the partition test to keep rounded raster rectangles disjoint.
+Only explicitly closed expanded line chains qualify. All samples use global
+Skia fill classification; a filled point inside a closed contour cannot
+reach an independent region without crossing its own boundary. Nested holes
+and intersecting bounds remain in the same group. No separate compositing
+of auras occurs. Unbounded, open or single-group geometry uses the original
+combined field. Outside adequate field coverage the exterior is either
+transparent or the held lower endpoint constant, not an approximate distance.
+
+Empty outline geometry contributes nothing. Position, palette colors,
+opacity and endpoint policy reuse adequate coverage; growing the exterior
+extent can require repartitioning and a new field, while retaining geometry.
+Changing from split finite coverage to a visible held lower endpoint triggers
+a combined field. Smaller extents reuse larger fields. The aggregate local
+field allocation is capped at 8 Mi samples; if it exceeds that budget, each
+region is intersected with the destination and the aggregate checked again.
+Clipped fields are rebuilt when movement requires newly exposed coverage.
+No field is claimed to provide a distance outside its computed rectangle.
 
 ## Responsiveness and ownership
 
@@ -146,3 +159,27 @@ the full-resolution results time the fused treatment/composition. A second
 640×360 run isolated the two serial stages with a temporary double RGBA grid:
 27.4 ms for palette evaluation, 19.8 ms for straight-alpha composition. This
 measurement is specimen-only; the production path avoids the temporary grid.
+
+### Spatial normalization comparison
+
+`CrystalImageLab --typography-regions [WORKERS]` compares identical full
+source resolution settings with combined and normalized fields. Debug Linux,
+400×320 source, 54-pixel serif, translucent source and treatments. Each
+case creates a fresh cache; no cached distances are shared. The maximum
+absolute RGBA difference was **0** in all four comparisons, in both serial
+and four-worker runs.
+
+| Case | Expanded primitives | Regions combined → normalized | Field samples combined → normalized | Serial field ms | 4-worker field ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Separated O lines, small aura | 704 | 1 → 2 | 10,682 → 5,488 | 421 → 165 | 138 → 58 |
+| Separated O lines, large aura | 704 | 1 → 1 | 97,512 → 97,512 | 6,445 → 6,754 | 2,206 → 2,059 |
+| Dense BOBOBO, nested holes | 1,821 | 1 → 1 | 16,380 → 16,380 | 1,843 → 1,705 | 528 → 607 |
+| Visible held exterior | 704 | 1 → 1 | 10,682 → 10,682 | 347 → 344 | 175 → 140 |
+
+For the small aura, retained distance memory fell from 85,456 bytes to
+43,904 bytes, excluding array overhead. End-to-end serial time was 454 →
+200 ms; four-worker time was 165 → 79 ms. Geometry acquisition took
+roughly 7–12 ms, expansion 1–8 ms, finite-region planning 1–4 ms,
+and fused palette/composition 6–55 ms across these single-run specimens.
+Variability in one-region workloads reflects timing noise and planning
+overhead; there is no expected field-work reduction when regions merge.
