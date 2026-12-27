@@ -125,4 +125,65 @@ public class PathNormalizationTests
         Assert.Equal(4,PathAdapter.Join(groups).pathIndex);
         foreach(var g in groups)Assert.Single(g.Split(2));
     }
+    [Fact]
+    public void UnresolvedCirclesAndFiniteExtentUseEvaluatedBounds()
+    {
+        var p=new PathAdapter{outputMatrix=Mat2D_d.translate(3,4)};
+        p.Circle(P(0,0),0,false); // legacy effective radius is 5, despite raw r=0
+        p.Line(P(10,0),P(11,0));
+        var resolved=p.Resolve();
+        Assert.Equal(5, resolved.Nearest(P(3,4)).mv,10);
+        Assert.Equal(2,p.Split(2.49).Length);
+        Assert.Single(p.Split(2.51));
+        var a=resolved.ComputeDistances(20,12);
+        try
+        {
+            Lightning._Threading.Batch.batch=new Lightning._Threading.Batch(2);
+            var b=PathAdapter.Join(p.Split(2.51)).ComputeDistances(20,12);
+            Assert.Equal(a.Cast<double>(),b.Cast<double>());
+        }
+        finally
+        {
+            var batch=Lightning._Threading.Batch.batch;
+            Lightning._Threading.Batch.batch=null;
+            if(batch is not null){batch.Exit();batch.Complete?.Dispose();batch.Initiate.Dispose();}
+        }
+    }
+
+    [Fact]
+    public void IncreasingExtentCannotSeparateExistingGroups()
+    {
+        var p=new PathAdapter();
+        var random=new Random(17);
+        for(int i=0;i<80;i++)
+        {
+            var x=random.Next(0,150);var y=random.Next(0,150);
+            p.Line(P(x,y),P(x+random.Next(0,6),y+random.Next(0,6)));
+            p.path[i].data=new IntPtr(i+1);
+        }
+        PathAdapter[] previous=p.Split(0);
+        foreach(double extent in new[]{.5,1,2,4,8,16,32})
+        {
+            var next=p.Split(extent);
+            Assert.Equal(p.pathIndex,next.Sum(r=>r.pathIndex));
+            var membership=new Dictionary<IntPtr,int>();
+            for(int i=0;i<next.Length;i++)
+                for(int j=0;j<next[i].pathIndex;j++)membership.Add(next[i].path[j].data,i);
+            foreach(var old in previous)
+                Assert.Single(old.path.Take(old.pathIndex).Select(e=>membership[e.data]).Distinct());
+            for(int i=0;i<next.Length;i++)
+            {
+                Assert.Single(next[i].Split(extent));
+                next[i].OutputBoundingBox(out var a,out var b);
+                for(int j=i+1;j<next.Length;j++)
+                {
+                    next[j].OutputBoundingBox(out var c,out var d);
+                    Assert.True(a.x-extent>d.x+extent||c.x-extent>b.x+extent||
+                        a.y-extent>d.y+extent||c.y-extent>b.y+extent);
+                }
+            }
+            previous=next;
+        }
+    }
+
 }

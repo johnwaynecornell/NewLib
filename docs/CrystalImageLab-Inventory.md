@@ -203,3 +203,9 @@ The application-local [Typeset pipeline](../DotNet/Apps/CrystalImageLab/Typograp
 uses independent Skia winding classification, local signed field caches and
 straight-alpha FEisel composition on the existing worker. No native or
 manifest changes are needed.
+
+
+PathAdapter now supports non-destructive Resolve, Join and finite influence
+Split. Typeset uses conservative rectangular local grids with global winding
+classification; unbounded exterior treatments stay combined. See
+[spatial normalization](PathAdapterSpatial.md) for contracts and limitations.

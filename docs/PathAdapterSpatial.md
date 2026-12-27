@@ -108,7 +108,7 @@ back as necessary.
 Run the existing specimen in a fresh directory:
 
 ```bash
-PathArtSpecimen FreshPathArt "DejaVu Serif" 4 --regions
+dotnet run --no-build --project NewLib/DotNet/Libs/NewLib/PathArtSpecimen -- FreshPathArt "DejaVu Serif" 4 --regions
 CrystalImageLab --typography-regions 0
 CrystalImageLab --typography-regions 4
 ```
@@ -118,3 +118,14 @@ dashed amber individual influence bounds and solid white final influence
 regions at three extents. It uses the exact same Split contract as consumers.
 The typography comparison reports the combined and normalized computation,
 sample counts (8 bytes/sample), stage times and maximum channel difference.
+
+![Three extents and their conservative partitions](../DotNet/Libs/NewLib/PathArtSpecimen/artwork/regions.png)
+
+## Observations (Debug, Linux scratch, .NET 10)
+
+The diagnostic has 644 expanded primitives (including the hole of the
+left ornament). Resolve + expansion took 1.8 ms. At extents 0, 12 and 35,
+there were 3, 2 and 1 groups respectively; grouping took 1.01, 2.16 and
+0.85 ms. These are single-run wall-clock observations, not performance
+guarantees. See [typography comparisons](../DotNet/Apps/CrystalImageLab/Typography.md#spatial-normalization-comparison)
+for actual rendered comparisons.
