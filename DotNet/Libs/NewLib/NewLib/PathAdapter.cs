@@ -9,7 +9,7 @@ using Lightning;
 namespace NewLib
 {
     [Serializable]
-    public class PathAdapter
+    public partial class PathAdapter
     {
         [Serializable]
         public struct dPathEntry
@@ -75,13 +75,15 @@ namespace NewLib
 
         int _preservePath;
 
-        public PathAdapter()
+        public PathAdapter() : this(1024) { }
+
+        private PathAdapter(int capacity)
         {
             ClearPath();
             inputMatrix = Mat2D_d.Identity;
             outputMatrix = Mat2D_d.Identity;
 
-            pathMax = 1024;
+            pathMax = capacity;
             path = new dPathEntry[pathMax];
 
             last =  new Pnt2D_d(0,0);

@@ -71,6 +71,9 @@ For circles it follows the legacy radius calculation used in `Nearest`.
 Empty geometry returns positive/negative infinity bounds. Circles are not
 changed to ellipses by the bridge; Skia ovals instead enter as conics.
 
+For composing independently transformed paths and grouping their finite influence,
+see [PathAdapter spatial normalization](../../../../docs/PathAdapterSpatial.md).
+
 ## Nearest distance is not inside/outside
 
 Check the read-only `IsExpanded` property before calling `Nearest` or
