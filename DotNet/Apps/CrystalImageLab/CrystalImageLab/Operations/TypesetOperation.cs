@@ -79,7 +79,7 @@ internal sealed class TypesetOperation : ImageOperation, IDisposable
 }
 
 /// <summary>Worker-owned geometry and compact signed distance cache; no UI renderer is shared.</summary>
-internal sealed class TypographyFieldCache(bool normalize = true) : IDisposable
+internal sealed class TypographyFieldCache(bool normalize = true, bool instrument = false) : IDisposable
 {
     private (Typography Settings,int Width,int Height,double Scale)? key;
     private SKPath? path;
@@ -102,6 +102,10 @@ internal sealed class TypographyFieldCache(bool normalize = true) : IDisposable
     internal int RegionCount => regions?.Length ?? 0;
     internal long FieldSamples => regions?.Sum(r=>r.Distances.LongLength) ?? 0;
     internal int PrimitiveCount => expanded?.pathIndex ?? 0;
+    internal int OriginalPrimitiveCount {get;private set;}
+    internal double NearestMilliseconds {get;private set;}
+    internal double FillMilliseconds {get;private set;}
+    internal PathAdapter.DistanceScanStatistics ScanStatistics {get;private set;}
     internal double PartitionMilliseconds {get;private set;}
     internal static double? ExteriorInfluence(ResolvedPalette palette) =>
         palette.Lower==PaletteBoundary.Hold && palette.Stops[0].Color.a!=0
@@ -123,15 +127,17 @@ internal sealed class TypographyFieldCache(bool normalize = true) : IDisposable
             path?.Dispose();path=null;expanded=null;regions=null;key=null;
             path=Acquire(settings.Typography,source.Width,source.Height,scale);
             acquire=timer.Elapsed.TotalMilliseconds; timer.Restart();
+            OriginalPrimitiveCount=0;
             if(!path.IsEmpty)
             {
                 var adapter=SkiaPathAdapter.Convert(path);
+                OriginalPrimitiveCount=adapter.pathIndex;
                 if(adapter.pathIndex!=0)expanded=adapter.Expand(.8);
             }
             expand=timer.Elapsed.TotalMilliseconds; key=next; GeometryBuilds++;
         }
         var palette=settings.Palette.Resolved;
-        PartitionMilliseconds=0;
+        PartitionMilliseconds=NearestMilliseconds=FillMilliseconds=0;ScanStatistics=default;
         if(expanded is not null)
         {
             double? extent=ExteriorInfluence(palette);
@@ -178,7 +184,15 @@ internal sealed class TypographyFieldCache(bool normalize = true) : IDisposable
                 {
                     int left=(int)plan.Left,top=(int)plan.Top,fw=checked((int)(plan.Right-plan.Left)),
                         fh=checked((int)(plan.Bottom-plan.Top));
-                    var computed=plan.Geometry.ComputeDistances(fw,fh,left,top);
+                    var stage=Stopwatch.StartNew();
+                    double[,] computed;
+                    if(instrument)
+                    {
+                        computed=plan.Geometry.ComputeDistances(fw,fh,left,top,out var stats);
+                        ScanStatistics+=stats;
+                    }
+                    else computed=plan.Geometry.ComputeDistances(fw,fh,left,top);
+                    NearestMilliseconds+=stage.Elapsed.TotalMilliseconds;stage.Restart();
                     // Classification always uses the entire original Skia path and
                     // its fill rule, not separately classified/composited contours.
                     for(int j=0;j<fh;j++)for(int i=0;i<fw;i++)
@@ -186,6 +200,7 @@ internal sealed class TypographyFieldCache(bool normalize = true) : IDisposable
                         double d=Math.Abs(computed[j,i])/scale;
                         computed[j,i]=path!.Contains(left+i,top+j)?d:-d;
                     }
+                    FillMilliseconds+=stage.Elapsed.TotalMilliseconds;
                     computedRegions.Add(new(left,top,computed));
                 }
                 regions=computedRegions.ToArray();margin=wanted;partitioned=split;

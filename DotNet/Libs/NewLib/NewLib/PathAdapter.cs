@@ -4,6 +4,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Threading;
 using Lightning;
 
 namespace NewLib
@@ -567,6 +568,24 @@ namespace NewLib
         /// primitive groups conservatively reject distant candidates.</summary>
         public double[,] ComputeDistances(int width, int height, int originX = 0, int originY = 0)
         {
+            return ComputeDistancesCore(width,height,originX,originY,false,out _);
+        }
+
+        /// <summary>Optional candidate counts. Collect in a separate diagnostic run
+        /// rather than using its timing as normal scan performance.</summary>
+        public readonly record struct DistanceScanStatistics(long GroupsConsidered,long GroupsRejected,long PrimitivesEvaluated)
+        {
+            public static DistanceScanStatistics operator +(DistanceScanStatistics a,DistanceScanStatistics b) =>
+                new(a.GroupsConsidered+b.GroupsConsidered,a.GroupsRejected+b.GroupsRejected,
+                    a.PrimitivesEvaluated+b.PrimitivesEvaluated);
+        }
+
+        public double[,] ComputeDistances(int width,int height,int originX,int originY,out DistanceScanStatistics statistics) =>
+            ComputeDistancesCore(width,height,originX,originY,true,out statistics);
+
+        private double[,] ComputeDistancesCore(int width,int height,int originX,int originY,
+            bool instrument,out DistanceScanStatistics statistics)
+        {
             RequireExpanded();
             if (width <= 0 || height <= 0) throw new ArgumentOutOfRangeException(nameof(width));
             var result = new double[height, width];
@@ -587,23 +606,51 @@ namespace NewLib
                 }
                 groups[g]=new(start,end,left,top,right,bottom);
             }
+            long considered=0,rejected=0,evaluated=0;
             _Threading.Batch.Distribute((long low, long high, _Threading.Batch.Entry entry, object? dta) =>
             {
-                for (int y = (int)low; y < high; y++)
-                    for (int x = 0; x < width; x++)
-                    {
-                        double px=(double)originX+x,py=(double)originY+y;
-                        var d = EmptyNearest();
-                        foreach(var group in groups)
+                if(instrument)
+                {
+                    long localConsidered=0,localRejected=0,localEvaluated=0;
+                    for(int y=(int)low;y<high;y++)
+                        for(int x=0;x<width;x++)
                         {
-                            if(group.Outside(px,py,d.mv))continue;
-                            for(int i=group.Start;i<group.End;i++)
-                                prepared[i].Apply(px,py,ref d,i);
+                            double px=(double)originX+x,py=(double)originY+y;
+                            var d=EmptyNearest();
+                            foreach(var group in groups)
+                            {
+                                localConsidered++;
+                                if(group.Outside(px,py,d.mv)){localRejected++;continue;}
+                                localEvaluated+=group.End-group.Start;
+                                for(int i=group.Start;i<group.End;i++)
+                                    prepared[i].Apply(px,py,ref d,i);
+                            }
+                            result[y,x]=d.mv;
                         }
-                        result[y, x] = d.mv;
-                    }
+                    // One aggregation per Lightning slice, never per candidate.
+                    Interlocked.Add(ref considered,localConsidered);
+                    Interlocked.Add(ref rejected,localRejected);
+                    Interlocked.Add(ref evaluated,localEvaluated);
+                }
+                else
+                {
+                    for (int y = (int)low; y < high; y++)
+                        for (int x = 0; x < width; x++)
+                        {
+                            double px=(double)originX+x,py=(double)originY+y;
+                            var d = EmptyNearest();
+                            foreach(var group in groups)
+                            {
+                                if(group.Outside(px,py,d.mv))continue;
+                                for(int i=group.Start;i<group.End;i++)
+                                    prepared[i].Apply(px,py,ref d,i);
+                            }
+                            result[y, x] = d.mv;
+                        }
+                }
                 return null;
             }, 0, height, null);
+            statistics=new(considered,rejected,evaluated);
             return result;
         }
 

@@ -69,6 +69,40 @@ internal static class TypographySpecimen
         }
     }
 
+    internal static int CompareDetail(int workers)
+    {
+        _Threading.Batch? batch=null;
+        try
+        {
+            if(workers>1)_Threading.Batch.batch=batch=new(workers);
+            using var op=new TypesetOperation();
+            var source=new FEisel(1024,1024);source.Fill(new rgba_f(.1f,.2f,.3f,.4f));
+            var settings=op.Settings with {Typography=op.Settings.Typography with
+                {Text=string.Join("\n",Enumerable.Repeat("NewAge  OB",12)),Size=46,Fit=false,LineSpacing=1.05},
+                Palette=TypesetOperation.Preset(2)};
+            using(var warm=new TypographyFieldCache())warm.Render(source,settings with
+                {Typography=settings.Typography with{Text="O"}},true);
+            Console.WriteLine($"Detail stress: 1024x1024, 12 lines, {workers} workers");
+            foreach(bool split in new[]{false,true})
+            {
+                using var cache=new TypographyFieldCache(split);
+                var timer=System.Diagnostics.Stopwatch.StartNew();
+                cache.Render(source,settings,false);
+                var total=timer.Elapsed.TotalMilliseconds;var m=cache.Milliseconds;
+                Console.WriteLine($"Legacy {(split?"split":"joined")}: raw {cache.OriginalPrimitiveCount}, expanded {cache.PrimitiveCount}, regions {cache.RegionCount}, samples {cache.FieldSamples}, acquire {m.Geometry:F2}, expand {m.Expansion:F2}, plan {cache.PartitionMilliseconds:F2}, nearest {cache.NearestMilliseconds:F2}, fill {cache.FillMilliseconds:F2}, field {m.Field:F2}, paint {m.Treatment:F2}, total {total:F2} ms");
+                using var diagnostic=new TypographyFieldCache(split,true);
+                diagnostic.Render(source,settings,false);
+                Console.WriteLine($"Counters: {diagnostic.ScanStatistics}");
+            }
+            return 0;
+        }
+        finally
+        {
+            _Threading.Batch.batch=null;
+            if(batch is not null){batch.Exit();batch.Complete?.Dispose();batch.Initiate.Dispose();}
+        }
+    }
+
     internal static int Run(string directory,int workers)
     {
         Directory.CreateDirectory(directory);

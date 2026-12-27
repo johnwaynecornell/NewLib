@@ -8,7 +8,7 @@ internal static class Program
     [STAThread]
     private static int Main(string[] args)
     {
-        const string usage = "CrystalImageLab [IMAGE_PATH] [--workers N]\nCrystalImageLab --typography-specimen NEW_OUTPUT_DIRECTORY [WORKERS]\nCrystalImageLab --typography-regions [WORKERS]";
+        const string usage = "CrystalImageLab [IMAGE_PATH] [--workers N]\nCrystalImageLab --typography-specimen NEW_OUTPUT_DIRECTORY [WORKERS]\nCrystalImageLab --typography-regions [WORKERS]\nCrystalImageLab --typography-detail [WORKERS]";
         if(args.Length is 2 or 3 && args[0]=="--typography-specimen")
         {
             int count=0;
@@ -20,6 +20,12 @@ internal static class Program
             int count=0;
             if(args.Length==2&&(!int.TryParse(args[1],out count)||count is <0 or >64)){Console.Error.WriteLine(usage);return 2;}
             return TypographySpecimen.CompareRegions(count);
+        }
+        if(args.Length is 1 or 2 && args[0]=="--typography-detail")
+        {
+            int count=0;
+            if(args.Length==2&&(!int.TryParse(args[1],out count)||count is <0 or >64)){Console.Error.WriteLine(usage);return 2;}
+            return TypographySpecimen.CompareDetail(count);
         }
         if (args is ["--help"] or ["-h"])
         {
