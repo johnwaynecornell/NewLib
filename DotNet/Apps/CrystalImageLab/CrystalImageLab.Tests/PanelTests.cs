@@ -33,7 +33,7 @@ public sealed class PanelTests
         var wave = inspector.Operations.OfType<CrossWaveOperation>().Single();
 
         Arrange(1920, 1080);
-        Assert.InRange(inspector.Host.Bounds.Height, 1, 80); // Parameterless operation.
+        Assert.InRange(inspector.Host.Bounds.Height, 1, 80 + 2 * inspector.Host.Padding.Height); // Parameterless operation.
         inspector.Select(resize);
         Arrange(1920, 1080);
         Assert.InRange(inspector.Host.Bounds.Height, 180, 224);
@@ -55,7 +55,7 @@ public sealed class PanelTests
         Arrange(1920, 1080);
         inspector.Select(inspector.Operations[0]);
         Arrange(1920, 1080);
-        Assert.InRange(inspector.Host.Bounds.Height, 1, 80);
+        Assert.InRange(inspector.Host.Bounds.Height, 1, 80 + 2 * inspector.Host.Padding.Height);
 
         void CheckResizePlacement(int width, bool sideBySide)
         {

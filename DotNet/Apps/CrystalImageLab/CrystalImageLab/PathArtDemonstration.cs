@@ -80,7 +80,7 @@ internal static class PathArtDemonstration
             WorkingImage.SavePng(source,sourcePath);
             using var panel=new ImagePanel(new CrystalPanelServices(),sourcePath);
             var pathArt=panel.Inspector.Operations.OfType<TypesetOperation>().Single();
-            panel.Inspector.Select(pathArt);panel.Inspector.SelectTypesetPage(3);
+            panel.Inspector.Select(pathArt);panel.Inspector.SelectTypesetPage(PathArtPage.Svg);
             panel.Inspector.SetSvg(SvgSpecimens.All[0].Markup);
             pathArt.SvgSize.Value=.82;pathArt.Treatment.Value=TypesetOperation.Preset(1);
             long until=Environment.TickCount64+30000;

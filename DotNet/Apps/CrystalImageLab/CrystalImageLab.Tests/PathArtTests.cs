@@ -102,7 +102,7 @@ public class PathArtTests
         var inspector=panel.Inspector;var op=inspector.Operations.OfType<TypesetOperation>().Single();
         inspector.Select(op);op.Text.Value="Original text";op.TypographyPaletteScale.Value=2;
         var palette=op.Treatment.Value;
-        inspector.SelectTypesetPage(3);Assert.Equal(PathGeometrySource.Typography,op.Source.Value);
+        inspector.SelectTypesetPage(PathArtPage.Svg);Assert.Equal(PathGeometrySource.Typography,op.Source.Value);
         Assert.True(inspector.SetSvg(Square));op.SvgPaletteScale.Value=3;
         Assert.Equal(PathGeometrySource.Svg,op.Source.Value);Assert.Equal(3,op.Settings.PaletteScale);
         inspector.ToggleMarkup();inspector.EditText("svg-source","<svg>");
@@ -126,12 +126,50 @@ public class PathArtTests
         }
     }
 
+    [Theory]
+    [InlineData(380)]
+    [InlineData(1100)]
+    public void FramedPathArtStripNavigatesInSourceFirstOrder(int width)
+    {
+        using var panel = new ImagePanel(new CrystalPanelServices(), null);
+        var inspector = panel.Inspector;
+        var operation = inspector.Operations.OfType<TypesetOperation>().Single();
+        inspector.Select(operation);
+        var host = inspector.Host;
+        Assert.Equal(Ion.Border, host.Border);
+        Assert.True(host.BorderThickness > 0);
+        Assert.True(host.Padding.Width > 0 && host.Padding.Height > 0);
+
+        PathArtPage[] expected = [PathArtPage.Typography, PathArtPage.Svg, PathArtPage.Placement, PathArtPage.Treatment];
+        for (int i = 0; i < expected.Length; i++)
+        {
+            var plan = Assert.Single(host.Layout.Suggest((width, inspector.PreferredHeight(width))));
+            var content = Assert.Single(plan.Children);
+            Assert.Equal(host.Padding.Width, content.Offset.X);
+            Assert.Equal(host.Padding.Height, content.Offset.Y);
+            Assert.Equal(width - 2 * host.Padding.Width, content.Proposition.Size.Width);
+            host.Layout.Arrange(plan, (0, 0));
+
+            // The page strip follows the operation description row in the accepted plan.
+            var slots = content.Proposition.Children;
+            int description = Array.FindIndex(slots.ToArray(), s => s.Proposition.Presentation == "Operation description");
+            Assert.True(description >= 0);
+            var page = slots[description + 1 + i];
+            var point = new System.Drawing.PointF(content.Offset.X + page.Offset.X + page.Proposition.Size.Width / 2,
+                content.Offset.Y + page.Offset.Y + page.Proposition.Size.Height / 2);
+            host.PointerDown(point, CrystalMouseButton.Left);
+            host.PointerUp(point, CrystalMouseButton.Left);
+            Assert.Equal(expected[i], inspector.SelectedPathArtPage);
+            Assert.Equal(PathGeometrySource.Typography, operation.Source.Value);
+        }
+    }
+
     [Fact]
     public void PopupSelectionAndCancellationUseTheParameterWritePath()
     {
         using var panel=new ImagePanel(new CrystalPanelServices(),null);
         var inspector=panel.Inspector;var op=inspector.Operations.OfType<TypesetOperation>().Single();
-        inspector.Select(op);inspector.SelectTypesetPage(3);
+        inspector.Select(op);inspector.SelectTypesetPage(PathArtPage.Svg);
         inspector.ShowSpecimens();Draw();
         Assert.True(panel.SpecimenPopup.Visible);
         panel.SpecimenPopup.KeyDown(KeyCode.Down,false,false);

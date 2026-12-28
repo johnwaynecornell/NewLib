@@ -7,13 +7,15 @@ milestone does not add a second rendering pipeline.
 
 ## Studio workflow
 
-Select Path Art with a source document open. Typography, Placement,
-Treatment and SVG are inspector pages; navigating between them does NOT
+Select Path Art with a source document open. Typography, SVG, Placement
+and Treatment are inspector pages, in that order; navigating between them does NOT
 switch the active geometry source. Use **Use Typography** or **Use SVG**
 to switch. The active source is always shown in the description row.
 Selecting a specimen or successfully importing its markup explicitly
 activates SVG. Both source configurations retain their committed values.
-Position, rotation, anchor, detail, palette and opacity are shared.
+Position, rotation, anchor, detail, palette and opacity are shared. The
+operation inspector uses a thin Ion frame, modest padding and a separator
+between operation selection and the active configuration.
 
 On the SVG page:
 

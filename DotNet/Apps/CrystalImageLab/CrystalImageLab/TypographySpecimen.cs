@@ -159,7 +159,7 @@ internal static class TypographySpecimen
             using var panel=new ImagePanel(new CrystalPanelServices(),sourcePath);
             var typeset=panel.Inspector.Operations.OfType<TypesetOperation>().Single();
             typeset.Text.Value=op.Text.Value;typeset.Size.Value=op.Size.Value;
-            panel.Inspector.Select(typeset);panel.Inspector.SelectTypesetPage(2);
+            panel.Inspector.Select(typeset);panel.Inspector.SelectTypesetPage(PathArtPage.Treatment);
             var until=Environment.TickCount64+30000;
             while(!panel.PreviewReady&&Environment.TickCount64<until){panel.AfterIdle();Thread.Sleep(15);}
             var plan=panel.Host.Layout.Suggest((1100,850)).Single();

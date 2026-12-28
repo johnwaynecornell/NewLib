@@ -354,10 +354,10 @@ public sealed class TypographyTests
     {
         using var panel=new ImagePanel(new CrystalPanelServices(),null);
         panel.Inspector.Select(panel.Inspector.Operations.OfType<TypesetOperation>().Single());
-        for(int i=0;i<3;i++)
+        foreach(var page in Enum.GetValues<PathArtPage>())
         {
-            panel.Inspector.SelectTypesetPage(i);
-            if (i == 2)
+            panel.Inspector.SelectTypesetPage(page);
+            if (page == PathArtPage.Treatment)
             {
                 float expanded = panel.Inspector.PreferredHeight(400);
                 panel.Inspector.TreatmentEditor.ColorExpanded = false;

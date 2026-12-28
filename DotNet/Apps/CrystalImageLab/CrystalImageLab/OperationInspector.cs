@@ -14,6 +14,8 @@ namespace CrystalImageLab;
 /// <summary>Pilot editor policy; semantic metadata remains independent of Crystal.</summary>
 internal enum ParameterEditorKind { Text, Numeric, Choice, IntegerStepper, ActiveDocument, Color, Palette }
 
+internal enum PathArtPage { Typography, Svg, Placement, Treatment }
+
 internal sealed class OperationInspector : IDisposable
 {
     private readonly AnsiSkiaRenderer renderer;
@@ -67,7 +69,8 @@ internal sealed class OperationInspector : IDisposable
     }
     private void RevertMarkup(){editors[PathArt].Single(e=>ReferenceEquals(e.Parameter,PathArt.SvgSource)).Synchronize();linkError=null;Update();}
 
-    private int typesetPage;
+    private PathArtPage typesetPage;
+    internal PathArtPage SelectedPathArtPage => typesetPage;
     private readonly CrystalSlider detailSlider;
     private readonly LayoutParticipant diagnosticSummary,diagnosticTiming;
     private RectangleF diagnosticSummaryBounds,diagnosticTimingBounds;
@@ -81,7 +84,7 @@ internal sealed class OperationInspector : IDisposable
     internal bool IsTypeset => Selected is TypesetOperation;
     internal CrystalPaletteEditor TreatmentEditor => editors[operations.OfType<TypesetOperation>().Single()]
         .Single(e => e.Kind == ParameterEditorKind.Palette).Palette!;
-    internal void SelectTypesetPage(int page) {typesetPage=Math.Clamp(page,0,3);Host.InvalidateLayout();Update();}
+    internal void SelectTypesetPage(PathArtPage page) {typesetPage=page;Host.InvalidateLayout();Update();}
     private readonly List<(LinkedParameterPair Pair, CrystalImage Glyph, CrystalButton Button)> links = [];
     private ICrystalOperationPreview? preview;
     private readonly ResizeOperation resize;
@@ -129,7 +132,11 @@ internal sealed class OperationInspector : IDisposable
         resize = operations.OfType<ResizeOperation>().Single();
         aspect = new(resize);
         Selected = operations[0];
-        Host = new(new LayoutParticipant(Suggest, Arrange)) { Background = Ion.Graphite };
+        Host = new(new LayoutParticipant(Suggest, Arrange))
+        {
+            Background = Ion.Graphite, Border = Ion.Border, BorderThickness = 1,
+            CornerRadius = 3, Padding = new SizeF(4, 3)
+        };
         selectors = operations.Select(op => Button(op.Name, () => Select(op))).ToArray();
         details = Fill("Operation description", bounds => detailBounds = bounds);
         Host.Bind(details, DrawDetails);
@@ -203,8 +210,8 @@ internal sealed class OperationInspector : IDisposable
         revertMarkup=Button("Revert draft",RevertMarkup);
         paletteIdentity=Button("Identity",()=>{var p=PathArt.ActivePaletteScale; p.Value=1; editors[PathArt].Single(e=>ReferenceEquals(e.Parameter,p)).Synchronize();});
         typeset.Source.ValueChanged+=SourceChanged;
-        typesetPages = new[] {"Typography", "Placement", "Treatment", "SVG"}.Select((name,i)=>Button(name,()=>
-        { this.closePalette(); this.closeSpecimens(); SelectTypesetPage(i); })).ToArray();
+        typesetPages = Enum.GetValues<PathArtPage>().Select(page=>Button(page==PathArtPage.Svg?"SVG":page.ToString(),()=>
+        { this.closePalette(); this.closeSpecimens(); SelectTypesetPage(page); })).ToArray();
         treatmentPresets = new[] {"Ion", "Moonlight", "Ember"}.Select((name,i)=>Button(name,()=>
         { if(Selected is TypesetOperation t) t.Treatment.Value=TypesetOperation.Preset(i); })).ToArray();
         reset = Button("Defaults", Reset);
@@ -342,10 +349,12 @@ internal sealed class OperationInspector : IDisposable
         {
             string id=e.Parameter.Id;
             if(id=="geometry-source")return false;
-            if(id=="geometric-detail")return typesetPage is 0 or 3;
-            if(id is "text-palette-scale" or "svg-palette-scale")return typesetPage==2&&IsActivePathParameter(e.Parameter);
-            if(id=="svg-source")return typesetPage==3&&markupExpanded;
-            int page=id is "treatment" or "opacity"?2:id is "x" or "y" or "rotation" or "anchor"?1:id is "svg-size" or "interpretation"?3:0;
+            if(id=="geometric-detail")return typesetPage is PathArtPage.Typography or PathArtPage.Svg;
+            if(id is "text-palette-scale" or "svg-palette-scale")return typesetPage==PathArtPage.Treatment&&IsActivePathParameter(e.Parameter);
+            if(id=="svg-source")return typesetPage==PathArtPage.Svg&&markupExpanded;
+            var page=id is "treatment" or "opacity"?PathArtPage.Treatment:
+                id is "x" or "y" or "rotation" or "anchor"?PathArtPage.Placement:
+                id is "svg-size" or "interpretation"?PathArtPage.Svg:PathArtPage.Typography;
             return page==typesetPage;
         }
         var pair = LinkFor(e.Parameter)?.Pair;
@@ -402,7 +411,7 @@ internal sealed class OperationInspector : IDisposable
         }
         for(int i=0;i<typesetPages.Length;i++)
         {
-            var style=i==typesetPage?Ion.TabButton with {Border=Ion.Cyan,Background=Ion.Obsidian}:Ion.TabButton;
+            var style=i==(int)typesetPage?Ion.TabButton with {Border=Ion.Cyan,Background=Ion.Obsidian}:Ion.TabButton;
             if(typesetPages[i].Style!=style)typesetPages[i].Style=style;
         }
         var activeStyle=Ion.TabButton with {Border=Ion.Cyan,Background=Ion.Obsidian};
@@ -444,9 +453,9 @@ internal sealed class OperationInspector : IDisposable
         {
             int content=typesetPage switch
             {
-                0=>1+3+(count-1+(width>=800?1:0))/(width>=800?2:1)+2,
-                1=>4,
-                2=>TreatmentEditor.PreferredRows+3,
+                PathArtPage.Typography=>1+3+(count-1+(width>=800?1:0))/(width>=800?2:1)+2,
+                PathArtPage.Placement=>4,
+                PathArtPage.Treatment=>TreatmentEditor.PreferredRows+3,
                 _=>3+3+(markupExpanded?6:0)+2
             };
             return(columns,selectorRows+1+1+content+1,false,false,0);
@@ -458,8 +467,9 @@ internal sealed class OperationInspector : IDisposable
 
     internal float PreferredHeight(float width)
     {
-        var metrics = LayoutMetrics(width, VisibleParameterCount);
-        return RowHeight * metrics.Rows + metrics.PreviewHeight;
+        float contentWidth = Math.Min(MaximumContentWidth, Math.Max(0, width - 2 * Host.Padding.Width));
+        var metrics = LayoutMetrics(contentWidth, VisibleParameterCount);
+        return RowHeight * metrics.Rows + metrics.PreviewHeight + 2 * Host.Padding.Height;
     }
 
     private IEnumerable<LayoutProposition> Suggest(LayoutParticipant owner, (float Width, float Height) size, LayoutOrientation orientation)
@@ -488,7 +498,7 @@ internal sealed class OperationInspector : IDisposable
         {
             for(int i=0;i<typesetPages.Length;i++) Add(typesetPages[i].Layout,i*w/typesetPages.Length,y,w/typesetPages.Length-2,row);
             y+=row;
-            if(typesetPage==0)
+            if(typesetPage==PathArtPage.Typography)
             {
                 Add(useTypography.Layout,0,y,w-4,row);y+=row;
                 var text=current.Single(e=>e.Parameter.Id=="text");
@@ -502,11 +512,11 @@ internal sealed class OperationInspector : IDisposable
                 Add(diagnosticSummary,4,y,w-8,row);y+=row;
                 Add(diagnosticTiming,4,y,w-8,row);y+=row;
             }
-            else if(typesetPage==1)
+            else if(typesetPage==PathArtPage.Placement)
             {
                 foreach(var editor in current){AddEditor(editor,0,y,w);y+=row;}
             }
-            else if(typesetPage==3)
+            else if(typesetPage==PathArtPage.Svg)
             {
                 Add(useSvg.Layout,0,y,w*.5f-2,row);Add(specimens.Layout,w*.5f,y,w*.5f-2,row);y+=row;
                 Add(svgFileLabel,4,y,w*.21f-4,row);Add(svgFileLayout,w*.21f,y,w*.52f-2,row);Add(loadSvg.Layout,w*.73f,y,w*.27f-2,row);y+=row;
@@ -636,6 +646,11 @@ internal sealed class OperationInspector : IDisposable
     {
         string? error = ValidationError ?? linkError;
         string description=IsTypeset?$"Active: {(PathArt.Source.Value==PathGeometrySource.Svg?"SVG":"Typography")} · drag preview; Apply full resolution":Selected.Description;
+        if (detailBounds.Width > 0 && detailBounds.Height > 0)
+        {
+            using var paint = new SKPaint { Color = Ion.Border, StrokeWidth = 1 };
+            canvas.DrawLine(detailBounds.Left, detailBounds.Top + .5f, detailBounds.Right, detailBounds.Top + .5f, paint);
+        }
         DrawText(canvas, detailBounds, error ?? description, error is null ? Ion.Violet : Ion.Amber);
     }
 
