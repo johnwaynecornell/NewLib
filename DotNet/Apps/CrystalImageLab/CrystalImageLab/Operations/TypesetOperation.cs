@@ -22,7 +22,8 @@ internal sealed record TypesetSettings(Typography Typography, double X, double Y
 
 /// <summary>Immutable worker-completion snapshot; never read live worker caches on the UI thread.</summary>
 internal sealed record TypographyDiagnostics(bool Preview,double Detail,int Primitives,int Regions,long Samples,double FieldMilliseconds,bool CacheHit,PathGeometrySource Source=PathGeometrySource.Typography,
-    PathInterpretation Interpretation=PathInterpretation.Silhouette,double PaletteScale=1);
+    PathInterpretation Interpretation=PathInterpretation.Silhouette,double PaletteScale=1,
+    double NearestMilliseconds=0,double FillPreparationMilliseconds=0,double FillMilliseconds=0,long FillReferenceQueries=0);
 
 internal sealed class TypesetOperation : ImageOperation, IDisposable
 {
@@ -118,7 +119,7 @@ internal sealed class TypesetOperation : ImageOperation, IDisposable
 }
 
 /// <summary>Worker-owned geometry and compact signed distance cache; no UI renderer is shared.</summary>
-internal sealed class TypographyFieldCache(bool normalize = true, bool instrument = false, bool legacyExpansion = false, double? maxSegmentLength = null) : IDisposable
+internal sealed class TypographyFieldCache(bool normalize = true, bool instrument = false, bool legacyExpansion = false, double? maxSegmentLength = null, bool usePreparedFill = true) : IDisposable
 {
     private (object Settings,int Width,int Height,double Scale)? key;
     private SvgPathGeometry? svg;
@@ -126,6 +127,7 @@ internal sealed class TypographyFieldCache(bool normalize = true, bool instrumen
     private static object GeometryKey(TypesetSettings settings) => settings.Svg is {} s
         ? s with {Interpretation=PathInterpretation.Silhouette} : settings.Typography;
     private SKPath? path;
+    private PreparedFill? preparedFill;
     private PathAdapter? raw, expanded;
     private double? expandedDetail;
     internal int ExpansionBuilds {get;private set;}
@@ -151,6 +153,10 @@ internal sealed class TypographyFieldCache(bool normalize = true, bool instrumen
     internal int OriginalPrimitiveCount {get;private set;}
     internal double NearestMilliseconds {get;private set;}
     internal double FillMilliseconds {get;private set;}
+    internal double FillPreparationMilliseconds {get;private set;}
+    internal int FillPreparationBuilds {get;private set;}
+    internal PreparedFill.Statistics FillStatistics {get;private set;}
+    internal long PreparedFillBytes => preparedFill?.PreparedBytes ?? 0;
     internal PathAdapter.DistanceScanStatistics ScanStatistics {get;private set;}
     internal double PartitionMilliseconds {get;private set;}
     internal static double? ExteriorInfluence(ResolvedPalette palette) =>
@@ -175,7 +181,7 @@ internal sealed class TypographyFieldCache(bool normalize = true, bool instrumen
         bool cacheHit=false;
         if(!Nullable.Equals(key,next))
         {
-            path?.Dispose();path=null;svg?.Dispose();svg=null;raw=expanded=null;regions=null;key=null;expandedDetail=null;
+            preparedFill=null;path?.Dispose();path=null;svg?.Dispose();svg=null;raw=expanded=null;regions=null;key=null;expandedDetail=null;
             if(settings.Svg is {} svgSettings)
             {
                 svg=AcquireSvg(svgSettings,source.Width,source.Height,scale);
@@ -198,7 +204,7 @@ internal sealed class TypographyFieldCache(bool normalize = true, bool instrumen
             expand=timer.Elapsed.TotalMilliseconds;expandedDetail=detail;ExpansionBuilds++;
         }
         var palette=settings.Palette.Resolved;
-        PartitionMilliseconds=NearestMilliseconds=FillMilliseconds=0;ScanStatistics=default;
+        PartitionMilliseconds=NearestMilliseconds=FillMilliseconds=FillPreparationMilliseconds=0;ScanStatistics=default;FillStatistics=default;
         if(expanded is not null)
         {
             double? extent=ExteriorInfluence(palette);
@@ -246,6 +252,14 @@ internal sealed class TypographyFieldCache(bool normalize = true, bool instrumen
                 PartitionMilliseconds=timer.Elapsed.TotalMilliseconds;
                 timer.Restart();
                 var computedRegions=new List<FieldRegion>(plans.Count);
+                if(usePreparedFill && interpretation==PathInterpretation.Silhouette && preparedFill is null && plans.Count>0)
+                {
+                    var prepare=Stopwatch.StartNew();
+                    preparedFill=svg is null?new PreparedFill(path!):
+                        new PreparedFill(svg.Elements.Where(e=>e.Filled).Select(e=>e.Path));
+                    FillPreparationMilliseconds=prepare.Elapsed.TotalMilliseconds;
+                    FillPreparationBuilds++;
+                }
                 foreach(var plan in plans)
                 {
                     int left=(int)plan.Left,top=(int)plan.Top,fw=checked((int)(plan.Right-plan.Left)),
@@ -259,14 +273,28 @@ internal sealed class TypographyFieldCache(bool normalize = true, bool instrumen
                     }
                     else computed=plan.Geometry.ComputeDistances(fw,fh,left,top);
                     NearestMilliseconds+=stage.Elapsed.TotalMilliseconds;stage.Restart();
-                    // Classification always uses the entire original Skia path and
-                    // its fill rule, not separately classified/composited contours.
-                    for(int j=0;j<fh;j++)for(int i=0;i<fw;i++)
+                    // The prepared classifier borrows the entire original fill
+                    // geometry, independent of detail and spatial partitions.
+                    if(interpretation==PathInterpretation.Silhouette && usePreparedFill)
                     {
-                        double d=Math.Abs(computed[j,i])/scale;
-                        bool inside=interpretation==PathInterpretation.Silhouette &&
-                            (svg?.Contains(left+i,top+j)??path!.Contains(left+i,top+j));
-                        computed[j,i]=inside?d:-d;
+                        FillStatistics+=preparedFill!.ClassifyRows(left,top,fw,fh,(j,inside)=>
+                        {
+                            for(int i=0;i<fw;i++)
+                            {
+                                double d=Math.Abs(computed[j,i])/scale;
+                                computed[j,i]=inside[i]!=0?d:-d;
+                            }
+                        });
+                    }
+                    else
+                    {
+                        for(int j=0;j<fh;j++)for(int i=0;i<fw;i++)
+                        {
+                            double d=Math.Abs(computed[j,i])/scale;
+                            bool inside=interpretation==PathInterpretation.Silhouette &&
+                                (svg?.Contains(left+i,top+j)??path!.Contains(left+i,top+j));
+                            computed[j,i]=inside?d:-d;
+                        }
                     }
                     if(interpretation==PathInterpretation.Silhouette)FillMilliseconds+=stage.Elapsed.TotalMilliseconds;
                     computedRegions.Add(new(left,top,computed));
@@ -285,7 +313,7 @@ internal sealed class TypographyFieldCache(bool normalize = true, bool instrumen
             return Composite(background,palette.Evaluate(DistanceAt(i-x,j-y)/settings.PaletteScale),settings.Opacity);
         });
         Milliseconds=(acquire,expand,field,timer.Elapsed.TotalMilliseconds);
-        Diagnostics=new(preview,settings.GeometricDetail,PrimitiveCount,RegionCount,FieldSamples,field,cacheHit,settings.Svg is null?PathGeometrySource.Typography:PathGeometrySource.Svg,interpretation,settings.PaletteScale);
+        Diagnostics=new(preview,settings.GeometricDetail,PrimitiveCount,RegionCount,FieldSamples,field,cacheHit,settings.Svg is null?PathGeometrySource.Typography:PathGeometrySource.Svg,interpretation,settings.PaletteScale,NearestMilliseconds,FillPreparationMilliseconds,FillMilliseconds,FillStatistics.ReferenceQueries);
         return output;
     }
     // Glyph outlines normally close explicitly. Implicitly closed/open paths
@@ -415,5 +443,5 @@ internal sealed class TypographyFieldCache(bool normalize = true, bool instrumen
             SKMatrix.Concat(SKMatrix.CreateScale((float)factor,(float)factor),SKMatrix.CreateTranslation(-x,-y)));
         return source.Transformed(placement);
     }
-    public void Dispose(){path?.Dispose();path=null;svg?.Dispose();svg=null;raw=expanded=null;regions=null;key=null;expandedDetail=null;Diagnostics=null;}
+    public void Dispose(){preparedFill=null;path?.Dispose();path=null;svg?.Dispose();svg=null;raw=expanded=null;regions=null;key=null;expandedDetail=null;Diagnostics=null;}
 }
