@@ -80,8 +80,11 @@ public sealed class PreparedFill
                         SKPathVerb.Line=>2, SKPathVerb.Quad or SKPathVerb.Conic=>3,
                         SKPathVerb.Cubic=>4, _=>0
                     };
-                    if(count==0 || verb==SKPathVerb.Conic &&
-                       (!float.IsFinite(iterator.ConicWeight())||iterator.ConicWeight()<=0))
+                    // Extreme weights can magnify native rational-curve rounding
+                    // even when all control coordinates are modest. Keep them
+                    // on the reference path (typical SVG conics are near 1).
+                    float weight=verb==SKPathVerb.Conic?iterator.ConicWeight():1;
+                    if(count==0 || !float.IsFinite(weight)||weight<1e-4f||weight>1e4f)
                     {fallback=true;break;}
                     if(!active){start=points[0];active=true;}
                     Add(points,count);

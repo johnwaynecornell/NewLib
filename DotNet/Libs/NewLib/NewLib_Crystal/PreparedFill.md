@@ -40,7 +40,7 @@ The numerical headroom is at least one coordinate unit, increasing with
 coordinate magnitude (2e-6 times the largest coordinate). This is
 conservative for the tested Skia single-precision workloads, not a formal
 guarantee about every native implementation's internal numerical behavior.
-Inverse fill, unsupported/nonfinite/nonpositive-weight geometry, extreme
+Inverse fill, unsupported/nonfinite geometry, conic weights outside [1e-4, 1e4], extreme
 coordinates (outside ±1,000,000) and excessive hull counts (131,072)
 fall back to per-sample native containment. The original curves and
 fill rules, not expanded PathAdapter segments, establish classification.

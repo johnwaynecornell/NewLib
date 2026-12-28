@@ -244,7 +244,7 @@ The mask diagnostic uses an even-odd path with straight edges, a hole,
 and a cubic; 32,000 integer samples. Non-antialiased Skia rasterization
 with a half-pixel translation differed from native Contains at **189**
 samples (yellow). Prepared fill differed at **zero**. Raster drawing took
-3.23 ms (excluding allocation/readback), native Contains 4.72 ms, prepared
+3.23 ms (including bitmap allocation, excluding readback), native Contains 4.72 ms, prepared
 0.27 ms preparation plus 2.90 ms classification in the four-worker run.
 The diagnostic itself is serial. The selected approach is not a thresholded
 raster mask and does not approximate winding.
@@ -298,6 +298,31 @@ storage; no image-sized persistent mask. Small mixed-fill specimens may
 show little end-to-end improvement because other stages dominate.
 With fill accelerated, nearest-distance evaluation is the principal dense
 workload cost again.
+
+### Serial comparison
+
+Same field dimensions, expanded primitive counts and preparation memory.
+All five images again matched reference exactly; serial and four-worker
+PNG outputs also matched (see reproducible command). The dense sample shows
+that reducing containment calls is useful even without Lightning: fill
+including preparation went from 18.25 s to 4.38 s (4.17×), end-to-end
+80.08 s to 67.48 s (1.19×).
+
+| Serial (ref / prepared), ms | Acquire | Expand | Partition | Nearest | Prep | Fill | Field | Fused treatment | Total |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Twelve lines | 22.84 / 19.16 | 8.47 / 5.98 | 12.20 / 10.94 | 61,484 / 62,771 | 0 / 6.76 | 18,245 / 4,370 | 79,732 / 67,149 | 302.72 / 293.58 | 80,079 / 67,479 |
+| Few glyphs | 5.78 / 7.73 | .23 / .12 | .42 / .18 | 644.06 / 679.15 | 0 / .20 | 76.32 / 17.51 | 720.43 / 696.88 | 198.45 / 181.01 | 925.35 / 885.97 |
+| Ornament | 5.49 / .97 | .03 / .60 | .09 / .10 | 1,108.43 / 1,166.16 | 0 / 2.79 | 80.31 / 12.08 | 1,188.77 / 1,181.08 | 74.91 / 68.97 | 1,269.93 / 1,251.80 |
+| Disconnected | .71 / .35 | .04 / .04 | 2.43 / .15 | 127.57 / 111.32 | 0 / .04 | 18.53 / 7.18 | 146.25 / 118.60 | 72.65 / 70.64 | 222.14 / 189.82 |
+| Mixed fill | .63 / .72 | .05 / .41 | .03 / .13 | 538.06 / 634.64 | 0 / .68 | 39.19 / 11.08 | 577.28 / 646.55 | 105.98 / 114.58 | 684.01 / 762.45 |
+
+The mixed-fill serial specimen was slower overall despite faster classification;
+measured nearest cost varied even though geometry and sample counts were
+identical. Stage times are single observations (not a randomized or repeated
+benchmark), so avoid treating the nearest-stage timing difference as an
+algorithmic speedup or regression. The fill-stage values include the same
+distance-sign conversion work in both cases. The diagnostic raster again
+differed at 189 samples, prepared at zero.
 
 ### Supplemental prepared-fill smoke
 

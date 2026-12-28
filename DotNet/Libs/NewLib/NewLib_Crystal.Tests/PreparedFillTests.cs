@@ -61,6 +61,18 @@ public sealed class PreparedFillTests
         Check(prepared,p.Contains,1_999_980,1_999_980,41,41);
     }
 
+    [Theory]
+    [InlineData(0.000001f)]
+    [InlineData(100000f)]
+    public void ExtremeConicWeightsUseReference(float weight)
+    {
+        using var p=new SKPath();
+        p.MoveTo(-15,0);p.ConicTo(0,-20,15,0,weight);p.LineTo(0,20);p.Close();
+        var prepared=new PreparedFill(p);
+        Assert.True(prepared.ReferenceOnly);
+        Check(prepared,p.Contains,-25,-25,51,51);
+    }
+
     [Fact]
     public void ManyDeterministicSelfIntersectingCurves()
     {
