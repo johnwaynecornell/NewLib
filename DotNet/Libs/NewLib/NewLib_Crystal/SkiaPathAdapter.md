@@ -232,3 +232,9 @@ spaces, interior counters, the italic/bold metrics, transparent ornament
 edges, and PNG appearance in an image viewer. Try a supplied font file and
 compare serial/parallel results. The new tests do not require a native
 window; the existing managed suites exercise the application regressions.
+
+## SVG contour acquisition
+
+For bounded geometry-only SVG import see [SvgPathGeometry](SvgPathGeometry.md),
+which preserves original independently filled paths, transform placement and
+viewBox reference bounds before conversion.

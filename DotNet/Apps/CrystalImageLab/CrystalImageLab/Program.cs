@@ -8,7 +8,13 @@ internal static class Program
     [STAThread]
     private static int Main(string[] args)
     {
-        const string usage = "CrystalImageLab [IMAGE_PATH] [--workers N]\nCrystalImageLab --typography-specimen NEW_OUTPUT_DIRECTORY [WORKERS]\nCrystalImageLab --typography-regions [WORKERS]\nCrystalImageLab --typography-detail [WORKERS] [--compact]";
+        const string usage = "CrystalImageLab [IMAGE_PATH] [--workers N]\nCrystalImageLab --typography-specimen NEW_OUTPUT_DIRECTORY [WORKERS]\nCrystalImageLab --typography-regions [WORKERS]\nCrystalImageLab --typography-detail [WORKERS] [--compact]\nCrystalImageLab --path-art-specimen NEW_OUTPUT_DIRECTORY [WORKERS]";
+        if(args.Length is 2 or 3 && args[0]=="--path-art-specimen")
+        {
+            int count=0;
+            if(args.Length==3&&(!int.TryParse(args[2],out count)||count is <0 or >64)){Console.Error.WriteLine(usage);return 2;}
+            return PathArtDemonstration.Run(args[1],count);
+        }
         if(args.Length is 2 or 3 && args[0]=="--typography-specimen")
         {
             int count=0;

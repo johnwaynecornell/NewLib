@@ -1,5 +1,10 @@
 # Typeset — artistic geometric field rendering
 
+**Path Art update:** Typeset is now presented as Path Art, with Typography and
+SVG sources. See the [Path Art guide](PathArt.md) for source selection, shared
+placement and palette, separate treatment scales and SVG interpretation.
+The typography command-line demonstrations remain supported.
+
 Choose **Typeset** with an active image. The editable overlay is distinct
 from the underlying FEisel (cyan frame and status); Apply generates an
 independently owned result tab at source resolution. The generated document
@@ -16,7 +21,7 @@ changes. Export remains protected PNG; no document is modified by preview.
   viewport to move text by a relative delta. Auto fit shrinks the advance
   box to 80% of the destination, not an ink-bound or rotated fit. Whitespace
   and line metrics contribute to the box. Position snaps to a sample grid.
-* Treatment: Ion, Moonlight, Ember presets; arbitrary stop positions are
+* Treatment: Ion, Moonlight, Ember and Metal presets; arbitrary stop positions are
   in **source pixels**. Negative = exterior, zero = contour, positive =
   interior. Place a narrow pair near zero for an outline, negative bands
   for a glow, and positive bands for interior coloration. Endpoint Hold

@@ -106,13 +106,24 @@ namespace NewLib
         /// of one another (in unsigned distance, subject to numerical precision).
         /// Direction, nearest index and local coordinates can differ between approximations.
         /// Returns this for expanded geometry; set final output scale before expansion.</remarks>
-        public PathAdapter Expand(double detail, double? maxSegmentLength)
+        public PathAdapter Expand(double detail, double? maxSegmentLength) =>
+            Expand(detail, maxSegmentLength, int.MaxValue);
+
+        /// <summary>As above, with a caller-supplied total output primitive budget.
+        /// Throws rather than returning partial geometry when the budget is exceeded.</summary>
+        public PathAdapter Expand(double detail, double? maxSegmentLength, int maximumPrimitives)
         {
             if (!double.IsFinite(detail) || detail <= 0)
                 throw new ArgumentOutOfRangeException(nameof(detail));
             if (maxSegmentLength is double max && (!double.IsFinite(max) || max <= 0))
                 throw new ArgumentOutOfRangeException(nameof(maxSegmentLength));
-            if (IsExpanded) return this;
+            if (maximumPrimitives <= 0)
+                throw new ArgumentOutOfRangeException(nameof(maximumPrimitives));
+            if (IsExpanded)
+            {
+                if (pathIndex > maximumPrimitives) throw new InvalidOperationException("Expansion primitive limit exceeded.");
+                return this;
+            }
 
             PathAdapter result = new PathAdapter { outputMatrix = outputMatrix,
                 inputMatrix = inputMatrix, last = last };
@@ -125,6 +136,7 @@ namespace NewLib
                     case dPathEntry.EType.Line:
                     case dPathEntry.EType.Circle:
                         if (curve != null) throw new InvalidOperationException("Malformed curve.");
+                        CheckBudget();
                         result.AboutToAdd();
                         result.path[result.pathIndex++] = entry;
                         break;
@@ -149,6 +161,12 @@ namespace NewLib
             }
             if (curve != null) throw new InvalidOperationException("Unterminated curve.");
             return result;
+
+            void CheckBudget()
+            {
+                if (result.pathIndex >= maximumPrimitives)
+                    throw new InvalidOperationException("Expansion primitive limit exceeded.");
+            }
 
             void ExpandCurve(Pnt2D_d[] points, int depth, ref int budget)
             {
@@ -175,6 +193,7 @@ namespace NewLib
                 if (flat)
                 {
                     if (--budget < 0) throw new InvalidOperationException("Curve expansion segment limit exceeded.");
+                    CheckBudget();
                     result.AboutToAdd();
                     result.path[result.pathIndex++] = new dPathEntry(points[0], points[^1],
                         0, false, false, IntPtr.Zero);
