@@ -94,6 +94,10 @@ internal sealed class TypesetOperation : ImageOperation, IDisposable
             new(2,new(.1,.2,.65,1)),new(8,new(.75,.2,1,1)),new(16,new(.1,.04,.3,1))],-20,16,PaletteBoundary.Transparent),
         2=>new([new(-5,new(1,.2,.05,0)),new(0,new(1,.65,.15,1)),new(2,new(.4,.05,.02,1)),
             new(5,new(1.3,.75,.3,1)),new(10,new(.6,.16,.06,1))],-5,10,PaletteBoundary.Transparent),
+        3=>new([new(-9,new(.12,.035,.01,0)),new(-3,new(.3,.12,.02,.1)),
+            new(0,new(1.1,.78,.29,1)),new(1.5,new(.21,.07,.025,1)),new(4,new(.95,.56,.14,1)),
+            new(8,new(1.4,.95,.55,1)),new(14,new(.18,.28,.21,1)),new(24,new(.05,.18,.11,1))],
+            -9,24,PaletteBoundary.Transparent,PaletteBoundary.Hold),
         _=>new([new(-12,new(.05,.4,.6,0)),new(-4,new(.1,.8,.9,.35)),new(0,new(.85,1,1,1)),
             new(2,new(.12,.25,.45,1)),new(6,new(.5,.25,.9,1)),new(12,new(.9,.8,1,1))],-12,12,PaletteBoundary.Transparent)
     };

@@ -2,7 +2,7 @@
 
 Typeset is now Path Art, supporting Typography and SVG sources with a shared
 artistic palette, independent treatment scales, graphical SVG specimens,
-file import and collapsible markup editing. See [the Path Art guide](DotNet/Apps/CrystalImageLab/PathArt.md).
+file import, collapsible markup editing and a Metal palette preset. See [the Path Art guide](DotNet/Apps/CrystalImageLab/PathArt.md).
 
 NewLib_Crystal's [SVG geometry offering](DotNet/Libs/NewLib/NewLib_Crystal/SvgPathGeometry.md)
 is geometry-only; no external resource resolution, new native dependencies

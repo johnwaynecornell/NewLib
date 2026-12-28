@@ -87,6 +87,11 @@ rendered. SVG interpretation is about contours, not SVG paint fidelity.
 
 ## Palette treatment scale
 
+Treatment offers Ion, Moonlight, Ember and **Metal**. Metal is the exact
+eight-stop, extended-range bronze/green palette used in the metallic
+botanical and crystal gallery specimens. Choosing a preset changes only
+the palette definition, not the source or either palette scale.
+
 Treatment has an independent **Palette scale** numeric input (default 1,
 valid .001–1000), with an **Identity** action. The two geometry sources
 have independent authoritative scale parameters; the palette definition

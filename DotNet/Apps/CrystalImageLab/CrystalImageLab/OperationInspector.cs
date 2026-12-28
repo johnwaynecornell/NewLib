@@ -212,7 +212,7 @@ internal sealed class OperationInspector : IDisposable
         typeset.Source.ValueChanged+=SourceChanged;
         typesetPages = Enum.GetValues<PathArtPage>().Select(page=>Button(page==PathArtPage.Svg?"SVG":page.ToString(),()=>
         { this.closePalette(); this.closeSpecimens(); SelectTypesetPage(page); })).ToArray();
-        treatmentPresets = new[] {"Ion", "Moonlight", "Ember"}.Select((name,i)=>Button(name,()=>
+        treatmentPresets = new[] {"Ion", "Moonlight", "Ember", "Metal"}.Select((name,i)=>Button(name,()=>
         { if(Selected is TypesetOperation t) t.Treatment.Value=TypesetOperation.Preset(i); })).ToArray();
         reset = Button("Defaults", Reset);
         apply = Button("Apply →", applyOperation);
@@ -533,7 +533,8 @@ internal sealed class OperationInspector : IDisposable
             else
             {
                 var palette=current.Single(e=>e.Kind==ParameterEditorKind.Palette);
-                for(int i=0;i<treatmentPresets.Length;i++)Add(treatmentPresets[i].Layout,i*w/3,y,w/3-2,row);
+                float presetWidth=w/treatmentPresets.Length;
+                for(int i=0;i<treatmentPresets.Length;i++)Add(treatmentPresets[i].Layout,i*presetWidth,y,presetWidth-2,row);
                 y+=row;
                 Add(palette.Layout,4,y,w-8,TreatmentEditor.PreferredRows*row);y+=TreatmentEditor.PreferredRows*row;
                 AddEditor(current.Single(e=>e.Parameter.Id=="opacity"),0,y,w);y+=row;

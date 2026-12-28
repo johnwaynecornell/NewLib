@@ -164,6 +164,50 @@ public class PathArtTests
         }
     }
 
+    [Theory]
+    [InlineData(320, 0)]
+    [InlineData(1100, 1)]
+    public void TreatmentStripOffersMetalWithoutChangingSourceOrScale(int width, int sourceIndex)
+    {
+        using var panel = new ImagePanel(new CrystalPanelServices(), null);
+        var inspector = panel.Inspector;
+        var operation = inspector.Operations.OfType<TypesetOperation>().Single();
+        inspector.Select(operation);
+        var source = (PathGeometrySource)sourceIndex;
+        inspector.ActivateSource(source);
+        operation.TypographyPaletteScale.Value = 8;
+        operation.SvgPaletteScale.Value = 2;
+        inspector.SelectTypesetPage(PathArtPage.Treatment);
+
+        for (int i = 0; i < 4; i++)
+        {
+            var host = inspector.Host;
+            var plan = Assert.Single(host.Layout.Suggest((width, inspector.PreferredHeight(width))));
+            var content = Assert.Single(plan.Children);
+            host.Layout.Arrange(plan, (0, 0));
+            var slots = content.Proposition.Children;
+            int description = Array.FindIndex(slots.ToArray(), s => s.Proposition.Presentation == "Operation description");
+            Assert.True(description >= 0);
+            // Four page buttons, then the four presets.
+            var preset = slots[description + 5 + i];
+            var point = new System.Drawing.PointF(content.Offset.X + preset.Offset.X + preset.Proposition.Size.Width / 2,
+                content.Offset.Y + preset.Offset.Y + preset.Proposition.Size.Height / 2);
+            host.PointerDown(point, CrystalMouseButton.Left);
+            host.PointerUp(point, CrystalMouseButton.Left);
+            Assert.Equal<PaletteStop>(TypesetOperation.Preset(i).Stops, operation.Treatment.Value.Stops);
+            Assert.Equal(source, operation.Source.Value);
+            Assert.Equal(8, operation.TypographyPaletteScale.Value);
+            Assert.Equal(2, operation.SvgPaletteScale.Value);
+        }
+        var metal = operation.Treatment.Value;
+        Assert.Equal(8, metal.Stops.Count);
+        Assert.Equal(-9, metal.DomainMinimum);
+        Assert.Equal(24, metal.DomainMaximum);
+        Assert.Equal(PaletteBoundary.Transparent, metal.Lower);
+        Assert.Equal(PaletteBoundary.Hold, metal.Upper);
+        Assert.Equal(1.4, metal.Resolved.Evaluate(8).r, 10);
+    }
+
     [Fact]
     public void PopupSelectionAndCancellationUseTheParameterWritePath()
     {

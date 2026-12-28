@@ -28,10 +28,7 @@ internal static class PathArtDemonstration
             var dark=new FEisel(w,h);dark.Fill((_,_)=>new rgba_f(.012f,.018f,.035f,1));
             using var op=new TypesetOperation();
             var settings=op.Settings;
-            var metal=new PaletteDefinition([new(-9,new(.12,.035,.01,0)),new(-3,new(.3,.12,.02,.1)),
-                new(0,new(1.1,.78,.29,1)),new(1.5,new(.21,.07,.025,1)),new(4,new(.95,.56,.14,1)),
-                new(8,new(1.4,.95,.55,1)),new(14,new(.18,.28,.21,1)),new(24,new(.05,.18,.11,1))],
-                -9,24,PaletteBoundary.Transparent,PaletteBoundary.Hold);
+            var metal=TypesetOperation.Preset(3);
             var curve=new PaletteDefinition([new(-12,new(.04,.13,.4,0)),new(-5,new(.3,.1,.9,.35)),
                 new(-1.6,new(.1,.9,1,.9)),new(0,new(1.2,.95,1.3,1))],-12,0,PaletteBoundary.Transparent);
             var cases=new[]
