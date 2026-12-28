@@ -2,6 +2,8 @@
 
 [New · CrystalImageLab Path Art](DotNet/Apps/CrystalImageLab/PathArt.md) — SVG geometry, centerline treatment and independent palette scale.
 
+[Prepared fill classification](DotNet/Libs/NewLib/NewLib_Crystal/PreparedFill.md) — original-curve integer-sample classification without an area-sized mask.
+
 [New · Adaptive PathAdapter expansion](docs/PathAdapterDetail.md) — independent flatness and chord-length constraints, artistic geometric detail and diagnostic comparisons.
 
 [New · PathAdapter spatial normalization](docs/PathAdapterSpatial.md) — resolved geometry, composition and conservative influence grouping.

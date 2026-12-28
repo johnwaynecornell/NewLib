@@ -3,7 +3,7 @@ using SkiaSharp;
 namespace NewLib_Skia;
 
 /// <summary>Conservative integer-sample fill classification against original Skia geometry.
-/// Borrows immutable paths for its lifetime; call and dispose on their owning thread.
+/// Borrows paths without mutation for its lifetime; use on their owning thread.
 /// Independently filled elements combine by OR, not by concatenation.</summary>
 public sealed class PreparedFill
 {

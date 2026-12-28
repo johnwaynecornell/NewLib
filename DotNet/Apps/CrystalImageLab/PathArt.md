@@ -204,5 +204,111 @@ with four workers. These are representative single observations.
 
 Native-window testing is reserved for the maintainer. Headless layout,
 popup interaction and background processing are covered by managed tests.
-JSON persistence, directed interpretation, full SVG fidelity, factory
-promotion and fill acceleration remain separate work.
+JSON persistence, directed interpretation, full SVG fidelity and factory
+promotion remain separate work.
+
+
+## Prepared fill classification
+
+Silhouette now uses [PreparedFill](../../Libs/NewLib/NewLib_Crystal/PreparedFill.md)
+to classify the original Skia geometry, independent of the expanded
+PathAdapter. Each integer sample row has conservative original-curve
+boundary intervals. Skia Contains evaluates every sample in those intervals
+and one representative per boundary-free gap. Independent SVG fill elements
+are ORed; unfilled elements contribute contour distance only. Centerline
+never requests classification. Implicit fill closures do not become
+distance primitives.
+
+Preparation is lazily retained with acquired geometry, not expanded geometry.
+Changing geometric detail or enlarging palette coverage recomputes distances
+as needed but can reuse prepared fill; source geometry or preview scale
+changes replace it. No persistent full classification mask is retained;
+rows apply signs in place. Existing signed-field cache hits skip both
+distance and classification. The inspector's completed field timing includes
+fill preparation and classification; the worker snapshot additionally
+distinguishes nearest, preparation, classification and native query count.
+
+Run the full production-pipeline comparison with
+`CrystalImageLab --path-art-fill NEW_OUTPUT_DIRECTORY 4` (or `1` for serial).
+It writes a twelve-line typography composition, a few large glyphs, SVG
+ornament and mixed-fill specimens, plus a four-panel classification diagnostic
+(reference, prepared, raster candidate, differences). It fails on any
+float RGBA disagreement with the old pipeline. See the PreparedFill guide
+for scope, fallback and ownership.
+
+![The Art of Discovery — twelve-line full-resolution Moonlight treatment](artwork/prepared-fill-twelve-lines.png)
+
+![Fill diagnostic: reference, prepared, raster, differences](artwork/prepared-fill-classification.png)
+
+The mask diagnostic uses an even-odd path with straight edges, a hole,
+and a cubic; 32,000 integer samples. Non-antialiased Skia rasterization
+with a half-pixel translation differed from native Contains at **189**
+samples (yellow). Prepared fill differed at **zero**. Raster drawing took
+3.23 ms (excluding allocation/readback), native Contains 4.72 ms, prepared
+0.27 ms preparation plus 2.90 ms classification in the four-worker run.
+The diagnostic itself is serial. The selected approach is not a thresholded
+raster mask and does not approximate winding.
+
+### Representative production measurements
+
+Linux container, .NET 10 Debug, unchanged adaptive detail 0.8, Moonlight
+treatment scale 1, font as resolved on the machine. Times in milliseconds;
+single observations, not a statistical benchmark. The twelve-line specimen
+uses fitted text on a 1024² destination, but local field coverage is smaller
+than the destination. Other glyph specimen also uses 1024²; SVG uses 640².
+The reference and prepared configurations differ only in classification.
+Geometry acquisition includes conversion to PathAdapter. Space is normalized
+before distances; reported field time excludes the separately timed partition
+stage. Timings include ordinary managed/Skia overhead and can vary with load.
+
+| Four workers | Original records | Expanded edges | Regions | Field samples | Field bytes | Ref fill | Prepared fill | Ref field | Prepared field |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Twelve lines | 14,538 | 7,801 | 1 | 481,383 | 3,851,064 | 17,632.66 | 4,570.41 | 51,296.37 | 36,989.01 |
+| Few glyphs | 440 | 345 | 1 | 92,178 | 737,424 | 115.86 | 17.71 | 331.77 | 248.02 |
+| Ornament | 300 | 108 | 1 | 237,133 | 1,897,064 | 68.63 | 22.37 | 418.03 | 356.02 |
+| Disconnected | 384 | 128 | 4 | 98,881 | 791,048 | 18.56 | 10.71 | 60.51 | 53.81 |
+| Mixed fill | 109 | 104 | 1 | 285,496 | 2,283,968 | 38.43 | 13.61 | 261.43 | 252.75 |
+
+| Four workers (ref / prepared) | Acquire | Expand | Partition | Nearest | Fill prep | Fused treatment | Total |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Twelve lines | 24.30 / 14.66 | 10.43 / 5.47 | 14.97 / 10.54 | 33,662 / 32,401 | 0 / 16.74 | 89.88 / 90.89 | 51,436 / 37,111 |
+| Few glyphs | 5.95 / 5.42 | .13 / .11 | .61 / .18 | 215.89 / 230.11 | 0 / .17 | 65.63 / 55.63 | 404.12 / 309.39 |
+| Ornament | 8.27 / 1.23 | .35 / .03 | .37 / .07 | 349.32 / 331.37 | 0 / 2.25 | 27.89 / 22.18 | 455.44 / 379.56 |
+| Disconnected | .53 / .52 | .04 / .04 | 3.54 / .15 | 41.89 / 43.01 | 0 / .04 | 26.98 / 26.14 | 91.62 / 80.68 |
+| Mixed fill | .55 / 1.21 | .05 / .05 | .03 / .03 | 222.97 / 238.28 | 0 / .69 | 29.23 / 37.89 | 291.32 / 291.97 |
+
+| Four workers | Actual prepared native calls | Ambiguous samples | Prepared payload bytes | Peak scratch payload bytes |
+|---|---:|---:|---:|---:|
+| Twelve lines | 91,536 | 75,087 | 285,680 | 3,639 |
+| Few glyphs | 10,651 | 9,056 | 8,128 | 1,337 |
+| Ornament | 35,559 | 22,426 | 1,284 | 673 |
+| Disconnected | 29,008 | 28,591 | 1,008 | 305 |
+| Mixed fill | 47,091 | 32,750 | 932 | 700 |
+
+All five final float RGBA outputs matched the reference exactly. For the
+single-path twelve-line case the native containment call count fell from
+481,383 to 91,536 (81% fewer), fill including preparation was 3.84× faster
+and end-to-end was 1.39× faster. For SVG the old reference visits multiple
+elements until the first hit; its actual native call count was not instrumented.
+For the twelve-line case a separate post-render diagnostic measured palette
+evaluation 221 ms and composition 133 ms (serial, separate temporary color
+grid; not the production fused pass). Prepared memory is in addition to the
+identical field storage, excludes object headers/temporary preparation
+storage; no image-sized persistent mask. Small mixed-fill specimens may
+show little end-to-end improvement because other stages dominate.
+With fill accelerated, nearest-distance evaluation is the principal dense
+workload cost again.
+
+### Supplemental prepared-fill smoke
+
+- Paste the twelve-line poem from the specimen source on a 1024² document.
+  Fit the text; compare preview and final, and try narrow contour bands,
+  translucent treatment and a coarse geometric detail.
+- Cycle the Moonlight/Metal palettes and opacity after the field completes.
+  Cache reuse must avoid classification; changing detail invalidates distance
+  but not the original fill geometry; increasing aura can extend coverage.
+- On SVG, try a hole, overlapping elements, open filled curves and
+  `fill="none"`. Compare Silhouette with Centerline; the latter has no fill
+  cost. Drag, switch documents and close while a worker operates.
+- Run the headless specimen with 1 and 4 workers on Wayland and Windows
+  to compare your actual font/native Skia environment with its own reference.
