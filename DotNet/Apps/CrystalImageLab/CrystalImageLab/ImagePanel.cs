@@ -20,6 +20,8 @@ internal sealed class ImagePanel : ICrystalPanel
     private readonly ProcessingWorker processing;
     private readonly NamedColorPalette palette;
     internal NamedColorPalette Palette => palette;
+    private readonly SvgSpecimenPopup svgSpecimens;
+    internal SvgSpecimenPopup SpecimenPopup => svgSpecimens;
     private readonly IonOrbit orbit = new();
     private readonly Action? requestClose;
     private bool closePrompt, closeAuthorized;
@@ -55,6 +57,7 @@ internal sealed class ImagePanel : ICrystalPanel
     {
         requestClose = services.RequestClose;
         palette = new(renderer, CrystalListStyle.Default with { Background = Ion.Graphite, Border = Ion.Cyan, Current = Ion.Cyan, Hover = Ion.Border }, Ion.Foreground);
+        svgSpecimens=new(renderer,CrystalListStyle.Default with { Background=Ion.Graphite,Border=Ion.Cyan,Current=Ion.Cyan,Hover=Ion.Border },Ion.Foreground);
         input = CreateEditor(services);
         output = CreateEditor(services);
         openLabel = new("Open", renderer);
@@ -73,7 +76,8 @@ internal sealed class ImagePanel : ICrystalPanel
                 ("smooth", "radius") => ParameterEditorKind.IntegerStepper,
                 ("interpolate", "secondary") => ParameterEditorKind.ActiveDocument,
                 _ => null
-            }, palette.Show, palette.Cancel);
+            }, callback=>{svgSpecimens.Cancel();palette.Show(callback);}, palette.Cancel,
+            callback=>{palette.Cancel();svgSpecimens.Show(callback);},svgSpecimens.Cancel);
         header = Fill("Title", r => headerArea = r);
         inputLayout = Fill("Input path", r => input.Bounds = r);
         outputLayout = Fill("Output path", r => output.Bounds = r);
@@ -97,6 +101,7 @@ internal sealed class ImagePanel : ICrystalPanel
         Host.Bind(keep);
         Host.Bind(footer, DrawFooter);
         Host.Bind(palette.Layout, palette.OnDraw, palette, palette);
+        Host.Bind(svgSpecimens.Layout,svgSpecimens.OnDraw,svgSpecimens,svgSpecimens);
 
         processing = new(workers);
         if (initialPath is not null)
@@ -180,6 +185,7 @@ internal sealed class ImagePanel : ICrystalPanel
         }
         else Add(footer, 0, y, size.Width, footerHeight);
         if (palette.Visible) Add(palette.Layout, 0, 0, size.Width, size.Height);
+        if(svgSpecimens.Visible)Add(svgSpecimens.Layout,0,0,size.Width,size.Height);
         yield return new(owner, size, "CrystalImageLab", orientation, slots);
 
         void Row(ILayoutParticipant field, ILayoutParticipant button)
@@ -260,6 +266,7 @@ internal sealed class ImagePanel : ICrystalPanel
     {
         if (disposed) return;
         if (palette.Visible) Host.FocusChild(palette);
+        if(svgSpecimens.Visible)Host.FocusChild(svgSpecimens);
         if(processing.IsBusy) SchedulePreview();
         if (!processing.TryTake(out var completion)) { SchedulePreview(); return; }
         processingLabel = null;
@@ -285,7 +292,7 @@ internal sealed class ImagePanel : ICrystalPanel
                     previewDocument.Viewport.TypesetPreview=done.Image;
                     previewDocument.Viewport.TypesetPreviewShift=default; publishedPreview=snapshot;
                     Inspector.SetTypesetDiagnostics(done.Diagnostics);
-                    ShowStatus("Editable Typeset preview • drag to position • Apply for full resolution");
+                    ShowStatus("Editable Path Art preview • drag to position • Apply for full resolution");
                 }
             }
             UpdateInspector();
@@ -339,12 +346,12 @@ internal sealed class ImagePanel : ICrystalPanel
             Inspector.SetTypesetDiagnostics(null);
             previewDesired=desired; previewChangedAt=Environment.TickCount64;
             if(previewDocument!=doc)ClearPreview();
-            else if(PreviewReady){ShiftPreview(doc,desired.Item2);ShowStatus("Updating editable Typeset preview…");}
+            else if(PreviewReady){ShiftPreview(doc,desired.Item2);ShowStatus("Updating editable Path Art preview…");}
         }
         if(processing.IsBusy || previewRequested==desired || Environment.TickCount64-previewChangedAt<120)return;
         if(processing.TrySubmit(new(doc,typeset.Id,typeset.CapturePreview(desired.Item2),desired.Item2)))
         {
-            previewRequested=desired; processingLabel="Typeset preview";
+            previewRequested=desired; processingLabel="Path Art preview";
             Host.Cursor=orbit.Provider; UpdateInspector();
         }
     }
@@ -358,7 +365,7 @@ internal sealed class ImagePanel : ICrystalPanel
     public bool OnCloseRequested()
     {
         if (disposed) return true;
-        palette.Cancel();
+        palette.Cancel();svgSpecimens.Cancel();
         if (closeAuthorized) return !processing.IsBusy;
         if (!processing.IsBusy && !Documents.Any(d => d.IsModified)) return true;
         if (!closePrompt)
@@ -436,7 +443,7 @@ internal sealed class ImagePanel : ICrystalPanel
 
     private void SelectedChanged()
     {
-        palette.Cancel();
+        palette.Cancel();svgSpecimens.Cancel();
         Inspector.SetTypesetDiagnostics(null);
         ClearPreview(); previewRequested=previewDesired=null;
         CancelDiscard();
@@ -519,6 +526,7 @@ internal sealed class ImagePanel : ICrystalPanel
 
     public bool Handle(CrystalPanelKey key)
     {
+        if(svgSpecimens.Visible){if(!key.OtherModifiers){svgSpecimens.SetFocus(true);svgSpecimens.KeyDown(key.Key,key.Shift,key.Control);}return true;}
         if (palette.Visible) { if (!key.OtherModifiers) { palette.SetFocus(true); palette.KeyDown(key.Key, key.Shift, key.Control); } return true; }
         if (key.OtherModifiers) return false;
         if (key.Key == KeyCode.Escape && closePrompt) { KeepOpen(); return true; }
@@ -552,7 +560,7 @@ internal sealed class ImagePanel : ICrystalPanel
         processing.Dispose();
         ClearPreview();
         Host.Dispose();
-        palette.Dispose();
+        palette.Dispose();svgSpecimens.Dispose();
         orbit.Dispose();
         Inspector.Dispose();
         discard.Dispose();

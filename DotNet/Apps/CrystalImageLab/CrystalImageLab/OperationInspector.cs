@@ -23,6 +23,50 @@ internal sealed class OperationInspector : IDisposable
     private readonly Dictionary<ImageOperation, ParameterEditor[]> editors = [];
     private readonly CrystalButton[] selectors;
     private readonly CrystalButton[] typesetPages, treatmentPresets;
+    private readonly CrystalButton useTypography,useSvg,specimens,loadSvg,toggleMarkup,revertMarkup,paletteIdentity;
+    private readonly CrystalTextEditor svgFile;
+    private readonly LayoutParticipant svgFileLayout,svgFileLabel;
+    private RectangleF svgFileLabelBounds;
+    private bool markupExpanded;
+    private readonly Action<Action<string>> showSpecimens;
+    private readonly Action closeSpecimens;
+    private TypesetOperation PathArt => operations.OfType<TypesetOperation>().Single();
+    internal bool MarkupExpanded => markupExpanded;
+    internal void ShowSpecimens(){closePalette();showSpecimens(s=>SetSvg(s));}
+    internal void ToggleMarkup()
+    {
+        markupExpanded=!markupExpanded;
+        buttons.Single(b=>ReferenceEquals(b.Button,toggleMarkup)).Text.Text=markupExpanded?"Hide markup ▾":"Edit SVG ▸";
+        Host.InvalidateLayout();Update();
+    }
+    internal void ActivateSource(PathGeometrySource source){PathArt.Source.Value=source;Host.InvalidateLayout();Update();}
+    internal bool ImportSvg(string file)
+    {
+        try
+        {
+            using var stream=File.OpenRead(file);
+            if(stream.Length>NewLib_Skia.SvgPathGeometry.MaximumCharacters*4L)
+                throw new IOException("SVG file exceeds the size limit.");
+            using var reader=new StreamReader(stream,new System.Text.UTF8Encoding(false,true),true);
+            var buffer=new char[NewLib_Skia.SvgPathGeometry.MaximumCharacters+1];
+            int count=reader.ReadBlock(buffer,0,buffer.Length);
+            if(count>NewLib_Skia.SvgPathGeometry.MaximumCharacters)throw new IOException("SVG exceeds the character limit.");
+            return SetSvg(new string(buffer,0,count));
+        }
+        catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {linkError="SVG import: "+ex.Message;Update();return false;}
+    }
+    internal bool SetSvg(string markup)
+    {
+        // Validate before modifying even the editor draft: failed imports preserve prior source and preview.
+        if(((IParameter)PathArt.SvgSource).Validate(markup) is {} error){linkError=error;Update();return false;}
+        linkError=null;
+        var editor=editors[PathArt].Single(e=>ReferenceEquals(e.Parameter,PathArt.SvgSource));
+        editor.CommitValue(markup);editor.Synchronize();
+        ActivateSource(PathGeometrySource.Svg);return true;
+    }
+    private void RevertMarkup(){editors[PathArt].Single(e=>ReferenceEquals(e.Parameter,PathArt.SvgSource)).Synchronize();linkError=null;Update();}
+
     private int typesetPage;
     private readonly CrystalSlider detailSlider;
     private readonly LayoutParticipant diagnosticSummary,diagnosticTiming;
@@ -37,7 +81,7 @@ internal sealed class OperationInspector : IDisposable
     internal bool IsTypeset => Selected is TypesetOperation;
     internal CrystalPaletteEditor TreatmentEditor => editors[operations.OfType<TypesetOperation>().Single()]
         .Single(e => e.Kind == ParameterEditorKind.Palette).Palette!;
-    internal void SelectTypesetPage(int page) {typesetPage=Math.Clamp(page,0,2);Host.InvalidateLayout();Update();}
+    internal void SelectTypesetPage(int page) {typesetPage=Math.Clamp(page,0,3);Host.InvalidateLayout();Update();}
     private readonly List<(LinkedParameterPair Pair, CrystalImage Glyph, CrystalButton Button)> links = [];
     private ICrystalOperationPreview? preview;
     private readonly ResizeOperation resize;
@@ -65,7 +109,7 @@ internal sealed class OperationInspector : IDisposable
     internal ImageOperation Selected { get; private set; }
     internal IReadOnlyList<ImageOperation> Operations => operations;
     internal CrystalLayoutHost Host { get; }
-    internal string? ValidationError => (IsTypeset ? editors[Selected] : VisibleEditors()).Select(e => e.Error).FirstOrDefault(e => e is not null)
+    internal string? ValidationError => (IsTypeset ? editors[Selected].Where(e=>IsActivePathParameter(e.Parameter)) : VisibleEditors()).Select(e => e.Error).FirstOrDefault(e => e is not null)
         ?? (Selected is InterpolateOperation interpolate ? interpolate.CheckSource(activeDocument) : IsResize ? resize.SizeError : null);
     internal string? EditorText(string id) => editors[Selected].Single(e => e.Parameter.Id == id).Field?.Text;
     internal ParameterEditorKind EditorKind(string id) => editors[Selected].Single(e => e.Parameter.Id == id).Kind;
@@ -73,12 +117,15 @@ internal sealed class OperationInspector : IDisposable
     internal void CaptureActive(string id) => editors[Selected].Single(e => e.Parameter.Id == id).CaptureActive();
 
     internal OperationInspector(AnsiSkiaRenderer renderer, Func<CrystalTextEditor> createEditor, Action applyOperation, Action redraw,
-        Func<ImageOperation, IParameter, ParameterEditorKind?>? presentationOverride = null, Action<Action<rgba_f>>? showPalette = null, Action? closePalette = null)
+        Func<ImageOperation, IParameter, ParameterEditorKind?>? presentationOverride = null, Action<Action<rgba_f>>? showPalette = null, Action? closePalette = null, Action<Action<string>>? showSpecimens = null, Action? closeSpecimens = null)
     {
         this.renderer = renderer;
         this.redraw = redraw;
         this.showPalette = showPalette ?? (_ => { });
         this.closePalette = closePalette ?? (() => { });
+        this.showSpecimens=showSpecimens??(_=>{});
+        this.closeSpecimens=closeSpecimens??(()=>{});
+
         resize = operations.OfType<ResizeOperation>().Single();
         aspect = new(resize);
         Selected = operations[0];
@@ -111,7 +158,7 @@ internal sealed class OperationInspector : IDisposable
             foreach (var p in operation.Parameters)
             {
                 var kind = presentationOverride?.Invoke(operation, p) ?? DefaultKind(p);
-                if (operation is TypesetOperation && p.Id == "text")
+                if (operation is TypesetOperation && p.Id is "text" or "svg-source")
                     catalog.Register(p, v => new CrystalTextParameterEditor(v, options with { CreateTextEditor = () =>
                     { var field = options.CreateTextEditor(); field.MultiLine = true; return field; }}));
                 else if (kind == ParameterEditorKind.ActiveDocument)
@@ -136,15 +183,28 @@ internal sealed class OperationInspector : IDisposable
             TypesetDiagnostics is {} d?$"{d.Primitives:N0} edges · {d.Regions:N0} regions · {d.Samples:N0} samples":
             "Geometry · waiting for a completed render",Ion.Secondary));
         Host.Bind(diagnosticTiming,canvas=>DrawText(canvas,diagnosticTimingBounds,
-            TypesetDiagnostics is {} d?$"{(d.Preview?"Preview":"Final")} · {d.Detail:G3} px · {(d.CacheHit?"distance field cached":$"field {d.FieldMilliseconds/1000:F3} s")}":
+            TypesetDiagnostics is {} d?$"{(d.Preview?"Preview":"Final")} {(d.Source==PathGeometrySource.Svg?"SVG":"Typography")} · {d.Detail:G3} px · {(d.CacheHit?"distance field cached":$"field {d.FieldMilliseconds/1000:F3} s")}":
             "Detail is measured in source-image pixels",Ion.Violet));
         aspectGlyph = new CrystalImage(Ion.LockGlyph(true), ownsImage: true);
         aspectButton = new CrystalButton(image: aspectGlyph) { Style = Ion.Button with { Padding = new SizeF(2, 2) } };
         aspectButton.Activated += _ => ToggleAspect();
         Host.Bind(aspectButton);
         percentages = new[] { 25, 50, 100, 200 }.Select(n => Button(n + "%", () => Percentage(n))).ToArray();
-        typesetPages = new[] {"Typography", "Placement", "Treatment"}.Select((name,i)=>Button(name,()=>
-        { this.closePalette(); SelectTypesetPage(i); })).ToArray();
+        useTypography=Button("Use Typography",()=>ActivateSource(PathGeometrySource.Typography));
+        useSvg=Button("Use SVG",()=>ActivateSource(PathGeometrySource.Svg));
+        specimens=Button("Specimens ▸",ShowSpecimens);
+        svgFile=createEditor();svgFile.Padding=new(5,1);
+        svgFileLabel=Fill("SVG file label",r=>svgFileLabelBounds=r);
+        Host.Bind(svgFileLabel,c=>DrawText(c,svgFileLabelBounds,"SVG path",Ion.Foreground));
+        svgFileLayout=Fill("SVG file path",r=>svgFile.Bounds=r);
+        Host.Bind(svgFileLayout,svgFile.OnDraw,svgFile,svgFile);
+        loadSvg=Button("Load SVG",()=>ImportSvg(svgFile.Text));
+        toggleMarkup=Button("Edit SVG ▸",ToggleMarkup);
+        revertMarkup=Button("Revert draft",RevertMarkup);
+        paletteIdentity=Button("Identity",()=>{var p=PathArt.ActivePaletteScale; p.Value=1; editors[PathArt].Single(e=>ReferenceEquals(e.Parameter,p)).Synchronize();});
+        typeset.Source.ValueChanged+=SourceChanged;
+        typesetPages = new[] {"Typography", "Placement", "Treatment", "SVG"}.Select((name,i)=>Button(name,()=>
+        { this.closePalette(); this.closeSpecimens(); SelectTypesetPage(i); })).ToArray();
         treatmentPresets = new[] {"Ion", "Moonlight", "Ember"}.Select((name,i)=>Button(name,()=>
         { if(Selected is TypesetOperation t) t.Treatment.Value=TypesetOperation.Preset(i); })).ToArray();
         reset = Button("Defaults", Reset);
@@ -163,7 +223,7 @@ internal sealed class OperationInspector : IDisposable
     {
         if (!editors.ContainsKey(operation)) throw new ArgumentException("Unknown operation.");
         if (ReferenceEquals(Selected, operation)) return;
-        closePalette();
+        closePalette();closeSpecimens();
         WithdrawPreview();
         Selected = operation;
         SetTypesetDiagnostics(null);
@@ -267,12 +327,25 @@ internal sealed class OperationInspector : IDisposable
         return null;
     }
 
+    private bool IsActivePathParameter(IParameter p) => p.Id switch
+    {
+        "text" or "family" or "style" or "size" or "letter-spacing" or "line-spacing" or "alignment" or "fit" or "text-palette-scale"
+            => PathArt.Source.Value==PathGeometrySource.Typography,
+        "svg-source" or "svg-size" or "interpretation" or "svg-palette-scale"
+            => PathArt.Source.Value==PathGeometrySource.Svg,
+        _=>true
+    };
+    private void SourceChanged(IParameter _){linkError=null;Host.InvalidateLayout();Update();}
     private IEnumerable<ParameterEditor> VisibleEditors() => editors[Selected].Where(e =>
     {
         if(IsTypeset)
         {
             string id=e.Parameter.Id;
-            int page=id is "treatment" or "opacity"?2:id is "x" or "y" or "rotation" or "anchor"?1:0;
+            if(id=="geometry-source")return false;
+            if(id=="geometric-detail")return typesetPage is 0 or 3;
+            if(id is "text-palette-scale" or "svg-palette-scale")return typesetPage==2&&IsActivePathParameter(e.Parameter);
+            if(id=="svg-source")return typesetPage==3&&markupExpanded;
+            int page=id is "treatment" or "opacity"?2:id is "x" or "y" or "rotation" or "anchor"?1:id is "svg-size" or "interpretation"?3:0;
             return page==typesetPage;
         }
         var pair = LinkFor(e.Parameter)?.Pair;
@@ -332,6 +405,9 @@ internal sealed class OperationInspector : IDisposable
             var style=i==typesetPage?Ion.TabButton with {Border=Ion.Cyan,Background=Ion.Obsidian}:Ion.TabButton;
             if(typesetPages[i].Style!=style)typesetPages[i].Style=style;
         }
+        var activeStyle=Ion.TabButton with {Border=Ion.Cyan,Background=Ion.Obsidian};
+        if(useTypography is not null)useTypography.Style=PathArt.Source.Value==PathGeometrySource.Typography?activeStyle:Ion.TabButton;
+        if(useSvg is not null)useSvg.Style=PathArt.Source.Value==PathGeometrySource.Svg?activeStyle:Ion.TabButton;
         reset.Enabled = Selected.Parameters.Count > 0;
         apply.Enabled = activeDocument is not null && !blocked && ValidationError is null;
         redraw();
@@ -366,7 +442,13 @@ internal sealed class OperationInspector : IDisposable
         // CrossWave: two groups of up to four rows, then actions.
         if(IsTypeset)
         {
-            int content=typesetPage switch {0=>3+(count-1+(width>=800?1:0))/(width>=800?2:1)+2,1=>4,_=>TreatmentEditor.PreferredRows+2};
+            int content=typesetPage switch
+            {
+                0=>1+3+(count-1+(width>=800?1:0))/(width>=800?2:1)+2,
+                1=>4,
+                2=>TreatmentEditor.PreferredRows+3,
+                _=>3+3+(markupExpanded?6:0)+2
+            };
             return(columns,selectorRows+1+1+content+1,false,false,0);
         }
         int rows = compact ? (IsResize ? 6 : 5) : count + 1 + (IsResize ? 6 : 0);
@@ -404,10 +486,11 @@ internal sealed class OperationInspector : IDisposable
 
         if(IsTypeset)
         {
-            for(int i=0;i<typesetPages.Length;i++) Add(typesetPages[i].Layout,i*w/3,y,w/3-2,row);
+            for(int i=0;i<typesetPages.Length;i++) Add(typesetPages[i].Layout,i*w/typesetPages.Length,y,w/typesetPages.Length-2,row);
             y+=row;
             if(typesetPage==0)
             {
+                Add(useTypography.Layout,0,y,w-4,row);y+=row;
                 var text=current.Single(e=>e.Parameter.Id=="text");
                 Add(text.Label,4,y,w*.18f,3*row);
                 Add(text.Layout,w*.18f,y,w*.82f-4,3*row);
@@ -423,13 +506,29 @@ internal sealed class OperationInspector : IDisposable
             {
                 foreach(var editor in current){AddEditor(editor,0,y,w);y+=row;}
             }
+            else if(typesetPage==3)
+            {
+                Add(useSvg.Layout,0,y,w*.5f-2,row);Add(specimens.Layout,w*.5f,y,w*.5f-2,row);y+=row;
+                Add(svgFileLabel,4,y,w*.21f-4,row);Add(svgFileLayout,w*.21f,y,w*.52f-2,row);Add(loadSvg.Layout,w*.73f,y,w*.27f-2,row);y+=row;
+                foreach(var editor in current.Where(e=>e.Parameter.Id!="svg-source")){AddEditor(editor,0,y,w);y+=row;}
+                Add(toggleMarkup.Layout,0,y,w*.6f-2,row);Add(revertMarkup.Layout,w*.6f,y,w*.4f-2,row);y+=row;
+                if(markupExpanded)
+                {
+                    var markup=current.Single(e=>e.Parameter.Id=="svg-source");
+                    Add(markup.Layout,4,y,w-8,6*row);y+=6*row;
+                }
+                Add(diagnosticSummary,4,y,w-8,row);y+=row;
+                Add(diagnosticTiming,4,y,w-8,row);y+=row;
+            }
             else
             {
                 var palette=current.Single(e=>e.Kind==ParameterEditorKind.Palette);
                 for(int i=0;i<treatmentPresets.Length;i++)Add(treatmentPresets[i].Layout,i*w/3,y,w/3-2,row);
                 y+=row;
                 Add(palette.Layout,4,y,w-8,TreatmentEditor.PreferredRows*row);y+=TreatmentEditor.PreferredRows*row;
-                AddEditor(current.Single(e=>e!=palette),0,y,w);y+=row;
+                AddEditor(current.Single(e=>e.Parameter.Id=="opacity"),0,y,w);y+=row;
+                AddEditor(current.Single(e=>e.Parameter.Id.EndsWith("palette-scale")),0,y,w*.77f);
+                Add(paletteIdentity.Layout,w*.77f,y,w*.23f-2,row);y+=row;
             }
             AddActions(0,y,w);
         }
@@ -536,7 +635,8 @@ internal sealed class OperationInspector : IDisposable
     private void DrawDetails(SKCanvas canvas)
     {
         string? error = ValidationError ?? linkError;
-        DrawText(canvas, detailBounds, error ?? Selected.Description, error is null ? Ion.Violet : Ion.Amber);
+        string description=IsTypeset?$"Active: {(PathArt.Source.Value==PathGeometrySource.Svg?"SVG":"Typography")} · drag preview; Apply full resolution":Selected.Description;
+        DrawText(canvas, detailBounds, error ?? description, error is null ? Ion.Violet : Ion.Amber);
     }
 
     private void DrawText(SKCanvas canvas, RectangleF area, string text, SKColor color)
@@ -556,6 +656,8 @@ internal sealed class OperationInspector : IDisposable
         operations.OfType<TypesetOperation>().Single().GeometricDetail.ValueChanged-=DetailChanged;
         WithdrawPreview();
         Host.Dispose();
+        PathArt.Source.ValueChanged-=SourceChanged;
+        svgFile.Dispose();
         detailSlider.Dispose();
         aspect.Changed -= AspectChanged;
         aspect.Dispose();
@@ -618,7 +720,7 @@ internal sealed class OperationInspector : IDisposable
             string label = linked ? pair!.Name + " X/Y" : Parameter.Meta.Name;
             if (linked) label += " (relative)";
             else if (Parameter.Meta.Units is { } units) label += " (" + units + ")";
-            if (Parameter.Id!="geometric-detail" && Parameter.Meta.Range is { } range) label += $"  [{Format(range.Minimum)}–{Format(range.Maximum)}]";
+            if (Parameter.Id!="geometric-detail" && !Parameter.Id.EndsWith("palette-scale") && Parameter.Meta.Range is { } range) label += $"  [{Format(range.Minimum)}–{Format(range.Maximum)}]";
             if (Kind == ParameterEditorKind.ActiveDocument)
                 label += ": " + ((Parameter.UntypedValue as ImageDocument)?.Title.Replace('\n', ' ').Replace('\r', ' ') ?? "not captured");
             inspector.DrawText(canvas, labelBounds, label, Ion.Foreground);
@@ -626,6 +728,7 @@ internal sealed class OperationInspector : IDisposable
 
         internal void EditText(string text) => (Field ?? throw new InvalidOperationException("Not a text editor.")).Text = text;
         internal void Commit(double value) => ((CrystalParameterEditor)editor).TryCommit(value);
+        internal void CommitValue(object value) => ((CrystalParameterEditor)editor).TryCommit(value);
         internal void Step(int delta) => ((CrystalTextParameterEditor)editor).Step(delta);
         internal void ChooseNext() => ((CrystalChoiceParameterEditor)editor).ChooseNext();
         internal void CaptureActive() => ((ActiveDocumentEditor)editor).Capture();
