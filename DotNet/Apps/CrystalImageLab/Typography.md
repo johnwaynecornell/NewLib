@@ -1,5 +1,10 @@
 # Typeset — artistic geometric field rendering
 
+**Path Art update:** Typeset is now presented as Path Art, with Typography and
+SVG sources. See the [Path Art guide](PathArt.md) for source selection, shared
+placement and palette, separate treatment scales and SVG interpretation.
+The typography command-line demonstrations remain supported.
+
 Choose **Typeset** with an active image. The editable overlay is distinct
 from the underlying FEisel (cyan frame and status); Apply generates an
 independently owned result tab at source resolution. The generated document

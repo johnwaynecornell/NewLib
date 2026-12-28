@@ -219,3 +219,11 @@ The inspector reports completed preview/final edge, region, sample and
 field timing information. Geometry detail invalidates expansion and
 fields but not acquired outlines; palette and translation can reuse
 adequate fields. See [contracts and comparisons](PathAdapterDetail.md).
+
+### Path Art
+
+The Typeset operation retains its stable ID and now accepts Typography or SVG.
+NewLib_Crystal offers bounded SVG contour acquisition, and centerline fields
+use unsigned exterior distance without Skia classification. Palette treatment
+scale is independent of geometry and the original palette definition. See
+[Path Art](../DotNet/Apps/CrystalImageLab/PathArt.md).

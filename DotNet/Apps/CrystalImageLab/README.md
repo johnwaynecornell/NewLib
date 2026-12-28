@@ -307,10 +307,13 @@ space for the image. Narrow windows retain the stacked presentation.
 
 ## Artistic typography
 
-The **Typeset** operation creates an editable low-resolution preview over
+The **Path Art** operation (formerly Typeset) creates an editable low-resolution preview over
 the source and generates an independent floating-point document on Apply.
 It uses Skia font outlines, PathAdapter distance fields and arbitrary-domain
-palettes for contour, interior and exterior artistic treatments. Wide windows
+palettes for contour, interior and exterior artistic treatments. SVG is now a
+sibling source with graphical specimens, file import, markup editing and
+silhouette/centerline interpretation. Treatment scale is independent of
+geometry size. See [Path Art](PathArt.md). Wide windows
 place the three-page inspector beside the image; drag to position the artwork.
 Use Geometric detail in Typography to trade curve fidelity for fewer edges,
 with completed field counts and timing shown alongside the numeric editor.

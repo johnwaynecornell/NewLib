@@ -149,3 +149,9 @@ classification with conservative contour grouping. Don't approximate it
 with the expanded polygon silently; preserve global fill semantics.
 There is not yet a reason to add spatial trees or a simplification pass.
 Existing polygonal path simplification remains an independent problem.
+
+### Caller-supplied expansion budget
+
+For imported geometry, `Expand(detail, maxSegmentLength, maximumPrimitives)`
+adds a total output record budget; throws on exceeding it rather than returning
+partial geometry. The previous overloads retain their original contracts.
