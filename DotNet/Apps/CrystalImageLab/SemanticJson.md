@@ -145,3 +145,17 @@ further presentation promotion and Ion stylization remain follow-up work.
 
 The existing headless `CrystalImageLab --path-art-specimen NEW_OUTPUT_DIRECTORY 4`
 also writes `palette-editor.png` and `palette-browser.png` for visual inspection.
+
+## Readable compact exports
+
+Copy and Save use JWCEssentials' reusable `JsonFormatting.Compact` at the
+interchange boundary. Small semantic objects (such as a palette domain or stop)
+and scalar arrays (including RGBA) stay together on a line when they fit the
+default 120-character soft width. Structural objects and collections remain
+indented. Long strings and full-precision numbers are never shortened.
+
+Conventional version-1 JSON and the compact presentation restore identically.
+No field names, format names, versions, codecs or parameter contracts changed.
+Core NewLib's `PaletteJson.Capture` still offers its conventional serialization;
+a headless consumer that references JWCEssentials can format that result with
+`JsonFormatting.Compact` when desired, without giving NewLib a new dependency.

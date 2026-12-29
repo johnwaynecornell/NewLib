@@ -2,6 +2,7 @@ using CrystalImageLab.Operations;
 using CrystalCatalystLibrary.net;
 using CrystalSkia.net;
 using JWCEssentials.net.Binding;
+using JWCEssentials.net;
 using NewLib;
 using SkiaSharp;
 using System.Text.Json.Nodes;
@@ -23,19 +24,25 @@ public sealed class SemanticJsonTests
     }
 
     [Theory]
-    [InlineData(0)]
-    [InlineData(1)]
-    public void CompletePathArtRestoresBothSourcesAndExactArtwork(int sourceIndex)
+    [InlineData(0,false)]
+    [InlineData(0,true)]
+    [InlineData(1,false)]
+    [InlineData(1,true)]
+    public void CompletePathArtRestoresBothSourcesAndExactArtwork(int sourceIndex,bool conventional)
     {
         using var panel=new ImagePanel(new CrystalPanelServices(),null);
         var source=(PathGeometrySource)sourceIndex;var op=PathArt(panel);Configure(op,source);panel.Inspector.Select(op);
         string json=panel.CaptureJson(false);
+        string expanded=OperationPresetJson.Capture(op);
+        Assert.Equal(JsonFormatting.Compact(expanded),json);
+        Assert.Contains("\"domain\": { \"minimum\": -10, \"maximum\": 5 }",json);
+        Assert.Contains("{ \"position\": null, \"color\": [0.4, 0.5, 0.6, 0.55] }",json);
         var image=new FEisel(110,85);
         var expected=op.Capture().Apply(image);
         op.Text.Value="Other";op.Source.Value=source==PathGeometrySource.Svg?PathGeometrySource.Typography:PathGeometrySource.Svg;
         op.SvgPaletteScale.Value=12;op.TypographyPaletteScale.Value=17;op.Opacity.Value=.1;
         panel.Inspector.EditText("size","-");
-        Assert.True(panel.RestoreJson(false,json,"Loaded"));
+        Assert.True(panel.RestoreJson(false,conventional?expanded:json,"Loaded"));
         Assert.Equal(json,panel.CaptureJson(false));
         Assert.Null(panel.Inspector.ValidationError);
         Assert.Equal(source,op.Source.Value);Assert.Equal(Svg,op.SvgSource.Value);
@@ -73,22 +80,31 @@ public sealed class SemanticJsonTests
         var resize=new ResizeOperation();resize.Width.Value=123;resize.Height.Value=67;resize.BorderColor.Value=new(2,-.4f,.3f,.7f);
         string json=OperationPresetJson.Capture(resize);
         Assert.True(panel.RestoreJson(false,json,"Loaded"));
-        Assert.Equal(json,panel.CaptureJson(false));Assert.False(panel.Inspector.Aspect.IsLinked);
+        Assert.Equal(JsonFormatting.Compact(json),panel.CaptureJson(false));Assert.False(panel.Inspector.Aspect.IsLinked);
+        Assert.Contains("\"border-color\": [2, -0.4, 0.3, 0.7]",panel.CaptureJson(false));
         var invalid=JsonNode.Parse(json)!;invalid["parameters"]!["width"]=32768;invalid["parameters"]!["height"]=32768;
         Assert.False(panel.RestoreJson(false,invalid.ToJsonString(),"Loaded"));
-        Assert.Equal(json,panel.CaptureJson(false));
+        Assert.Equal(JsonFormatting.Compact(json),panel.CaptureJson(false));
         Assert.Throws<InvalidOperationException>(()=>OperationPresetJson.Capture(new InterpolateOperation()));
     }
 
-    [Fact]
-    public void PopupPlainClipboardAndFileRoundTripThroughActions()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void PopupPlainClipboardAndFileRoundTripThroughActions(bool conventional)
     {
         string? clipboard=null;
         using var panel=new ImagePanel(new CrystalPanelServices{ReadClipboard=()=>clipboard,WriteClipboard=s=>clipboard=s},null);
         var op=PathArt(panel);Configure(op,PathGeometrySource.Svg);panel.Inspector.Select(op);
         panel.Inspector.SelectTypesetPage(PathArtPage.Treatment);
         string expected=panel.CaptureJson(true);
+        string expanded=PaletteJson.Capture(op.Treatment.Value);
+        Assert.Equal(JsonFormatting.Compact(expanded),expected);
+        Assert.Contains("{ \"position\": null, \"color\": [0.4, 0.5, 0.6, 0.55] }",expected);
+        Assert.True(PaletteJson.TryParse(expected,out var restored,out var error),error);
+        Assert.Equal<PaletteStop>(op.Treatment.Value.Stops,restored!.Value.Stops);
         Choose(6);Assert.Equal(expected,clipboard);
+        if(conventional)clipboard=expanded;
         op.Treatment.Value=TypesetOperation.Preset(3);
         Choose(7);Assert.Equal(expected,panel.CaptureJson(true));
         var dir=Path.Combine(Path.GetTempPath(),Guid.NewGuid().ToString("N"));Directory.CreateDirectory(dir);
@@ -99,10 +115,16 @@ public sealed class SemanticJsonTests
             panel.JsonPopup.TextInput(file);panel.JsonPopup.KeyDown(KeyCode.Enter,false,false);
             Assert.Equal(expected,SemanticJsonFile.Read(file));
             op.Treatment.Value=TypesetOperation.Preset(0);
-            Choose(4);Draw();panel.JsonPopup.TextInput(file);panel.JsonPopup.KeyDown(KeyCode.Enter,false,false);
+            var loadFile=file;
+            if(conventional)
+            {
+                loadFile=Path.Combine(dir,"conventional.json");
+                SemanticJsonFile.Save(loadFile,expanded);
+            }
+            Choose(4);Draw();panel.JsonPopup.TextInput(loadFile);panel.JsonPopup.KeyDown(KeyCode.Enter,false,false);
             Assert.Equal(expected,panel.CaptureJson(true));
             Assert.Throws<IOException>(()=>SemanticJsonFile.Save(file,"replacement"));
-            Assert.Equal(expected,SemanticJsonFile.Read(file));Assert.Single(Directory.GetFiles(dir));
+            Assert.Equal(expected,SemanticJsonFile.Read(file));Assert.Equal(conventional?2:1,Directory.GetFiles(dir).Length);
             panel.ShowJsonActions(true);Draw();panel.JsonPopup.KeyDown(KeyCode.Escape,false,false);
             Assert.False(panel.JsonPopup.Visible);
         }

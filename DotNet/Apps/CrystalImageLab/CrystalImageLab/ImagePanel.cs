@@ -1,6 +1,7 @@
 using NewLib_Crystal;
 using System.Drawing;
 using System.Text;
+using JWCEssentials.net;
 using CrystalCatalystLibrary.net;
 using CrystalLayout;
 using CrystalSkia.net;
@@ -164,7 +165,9 @@ internal sealed class ImagePanel : ICrystalPanel
         jsonPopup.Show(treatment?"Palette · presets & interchange":"Operation presets",rows);
     }
 
-    internal string CaptureJson(bool treatment)=>treatment?Inspector.CapturePalette():Inspector.CapturePreset();
+    // Formatting belongs to interchange presentation, not either semantic codec.
+    internal string CaptureJson(bool treatment)=>JsonFormatting.Compact(
+        treatment?Inspector.CapturePalette():Inspector.CapturePreset());
 
     internal bool RestoreJson(bool treatment,string json,string message)
     {
