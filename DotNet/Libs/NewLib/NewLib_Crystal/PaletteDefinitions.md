@@ -109,3 +109,32 @@ Synchronize and RevertDraft read the parameter without writing. An external
 committed change supersedes any draft. The composer withdraws the Host
 before disposal; the editor borrows the parameter and owns the controls and
 subscription. A popup service remains composer-owned.
+
+## Semantic interchange
+
+The core NewLib assembly exposes `PaletteJson.Capture(definition, name)` and
+`PaletteJson.TryParse(json, out document, out error)` for version-1
+`NewLib.Palette` envelopes. For nested semantic values, register
+`new PaletteDefinitionJsonConverter()` in System.Text.Json options. Both use
+the same explicit value format and preserve ordered nullable anchors, authored
+domain, independent endpoint policies and double RGBA (including extended RGB).
+Resolution is derived on load; no scale, opacity, interpolated data, or
+presentation settings belong to the palette.
+
+```csharp
+using NewLib;
+using System.Text.Json;
+
+var palette = new PaletteDefinition(
+    [new(-12, new(0.1, 0.02, 0.2, 0)), new(null, new(0.6, 0.1, 0.9, 0.8)),
+     new(0, new(1.2, 1.1, 0.8, 1))], -12, 12, PaletteBoundary.Transparent);
+string json = PaletteJson.Capture(palette, "Astral Crystal");
+if (PaletteJson.TryParse(json, out var restored, out var error))
+    Console.WriteLine(restored!.Value.Resolved.Evaluate(-5));
+else Console.WriteLine(error);
+var options = new JsonSerializerOptions();
+options.Converters.Add(new PaletteDefinitionJsonConverter());
+string nestedValue = JsonSerializer.Serialize(palette, options);
+```
+
+See [complete documents and CrystalImageLab exchange](../../../Apps/CrystalImageLab/SemanticJson.md).

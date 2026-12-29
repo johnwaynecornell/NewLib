@@ -188,12 +188,21 @@ public class PathArtTests
             var slots = content.Proposition.Children;
             int description = Array.FindIndex(slots.ToArray(), s => s.Proposition.Presentation == "Operation description");
             Assert.True(description >= 0);
-            // Four page buttons, then the four presets.
-            var preset = slots[description + 5 + i];
+            // Four page buttons, then the palette object-action button.
+            var preset = slots[description + 5];
             var point = new System.Drawing.PointF(content.Offset.X + preset.Offset.X + preset.Proposition.Size.Width / 2,
                 content.Offset.Y + preset.Offset.Y + preset.Proposition.Size.Height / 2);
             host.PointerDown(point, CrystalMouseButton.Left);
             host.PointerUp(point, CrystalMouseButton.Left);
+            Assert.True(panel.JsonPopup.Visible);
+            var popupPlan=Assert.Single(panel.Host.Layout.Suggest((width,600)));
+            panel.Host.Layout.Arrange(popupPlan,(0,0));
+            using(var bitmap=new SKBitmap(width,600))
+            using(var canvas=new SKCanvas(bitmap))panel.Host.OnDraw(canvas);
+            panel.JsonPopup.KeyDown(KeyCode.Home,false,false);
+            for(int n=0;n<i;n++)panel.JsonPopup.KeyDown(KeyCode.Down,false,false);
+            panel.JsonPopup.KeyDown(KeyCode.Space,false,false);
+            Assert.False(panel.JsonPopup.Visible);
             Assert.Equal<PaletteStop>(TypesetOperation.Preset(i).Stops, operation.Treatment.Value.Stops);
             Assert.Equal(source, operation.Source.Value);
             Assert.Equal(8, operation.TypographyPaletteScale.Value);
