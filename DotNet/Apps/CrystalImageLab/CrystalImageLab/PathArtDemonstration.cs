@@ -86,6 +86,7 @@ internal static class PathArtDemonstration
             DrawStudio("svg-studio.png");
             panel.Inspector.ShowSpecimens();
             DrawStudio("svg-specimens.png");
+            panel.SpecimenPopup.Cancel();
             panel.Inspector.SelectTypesetPage(PathArtPage.Treatment);
             DrawStudio("palette-editor.png");
             panel.ShowJsonActions(true);

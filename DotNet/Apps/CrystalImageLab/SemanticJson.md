@@ -142,3 +142,6 @@ The action popup is intentionally modest application-local composition of
 CrystalPopupHost, CrystalList and CrystalLayoutHost, not a new reusable
 object hierarchy or preset catalogue. PaletteStrip is shared with the editor;
 further presentation promotion and Ion stylization remain follow-up work.
+
+The existing headless `CrystalImageLab --path-art-specimen NEW_OUTPUT_DIRECTORY 4`
+also writes `palette-editor.png` and `palette-browser.png` for visual inspection.
