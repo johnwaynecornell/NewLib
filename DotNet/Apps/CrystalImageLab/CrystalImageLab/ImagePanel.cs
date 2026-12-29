@@ -21,6 +21,9 @@ internal sealed class ImagePanel : ICrystalPanel
     private readonly NamedColorPalette palette;
     internal NamedColorPalette Palette => palette;
     private readonly SvgSpecimenPopup svgSpecimens;
+    private readonly JsonObjectPopup jsonPopup;
+    private readonly CrystalPanelServices services;
+    internal JsonObjectPopup JsonPopup=>jsonPopup;
     internal SvgSpecimenPopup SpecimenPopup => svgSpecimens;
     private readonly IonOrbit orbit = new();
     private readonly Action? requestClose;
@@ -55,9 +58,11 @@ internal sealed class ImagePanel : ICrystalPanel
 
     public ImagePanel(CrystalPanelServices services, string? initialPath, int workers = 0)
     {
+        this.services=services;
         requestClose = services.RequestClose;
         palette = new(renderer, CrystalListStyle.Default with { Background = Ion.Graphite, Border = Ion.Cyan, Current = Ion.Cyan, Hover = Ion.Border }, Ion.Foreground);
         svgSpecimens=new(renderer,CrystalListStyle.Default with { Background=Ion.Graphite,Border=Ion.Cyan,Current=Ion.Cyan,Hover=Ion.Border },Ion.Foreground);
+        jsonPopup=new(renderer,()=>CreateEditor(services));
         input = CreateEditor(services);
         output = CreateEditor(services);
         openLabel = new("Open", renderer);
@@ -76,8 +81,8 @@ internal sealed class ImagePanel : ICrystalPanel
                 ("smooth", "radius") => ParameterEditorKind.IntegerStepper,
                 ("interpolate", "secondary") => ParameterEditorKind.ActiveDocument,
                 _ => null
-            }, callback=>{svgSpecimens.Cancel();palette.Show(callback);}, palette.Cancel,
-            callback=>{palette.Cancel();svgSpecimens.Show(callback);},svgSpecimens.Cancel);
+            }, callback=>{svgSpecimens.Cancel();jsonPopup.Cancel();palette.Show(callback);}, palette.Cancel,
+            callback=>{palette.Cancel();jsonPopup.Cancel();svgSpecimens.Show(callback);},svgSpecimens.Cancel,ShowJsonActions,jsonPopup.Cancel);
         header = Fill("Title", r => headerArea = r);
         inputLayout = Fill("Input path", r => input.Bounds = r);
         outputLayout = Fill("Output path", r => output.Bounds = r);
@@ -102,6 +107,7 @@ internal sealed class ImagePanel : ICrystalPanel
         Host.Bind(footer, DrawFooter);
         Host.Bind(palette.Layout, palette.OnDraw, palette, palette);
         Host.Bind(svgSpecimens.Layout,svgSpecimens.OnDraw,svgSpecimens,svgSpecimens);
+        Host.Bind(jsonPopup.Layout,jsonPopup.OnDraw,jsonPopup,jsonPopup);
 
         processing = new(workers);
         if (initialPath is not null)
@@ -114,6 +120,65 @@ internal sealed class ImagePanel : ICrystalPanel
     public CrystalLayoutHost Host { get; }
     event Action? ICrystalInvalidation.LayoutChanged { add { } remove { } }
     public event Action? RedrawRequested;
+
+    private const string PaletteMime="application/vnd.newage.palette+json";
+    private const string PresetMime="application/vnd.newage.operation-preset+json";
+
+    internal void ShowJsonActions(bool treatment)
+    {
+        if(closePrompt)return;
+        palette.Cancel();svgSpecimens.Cancel();
+        var rows=new List<JsonObjectPopup.Row>();
+        if(treatment)
+        {
+            string[] names=["Ion","Moonlight","Ember","Metal"];
+            for(int i=0;i<names.Length;i++)
+            {
+                var definition=TypesetOperation.Preset(i);
+                rows.Add(new(names[i],()=>Exchange(()=>RestoreJson(true,NewLib.PaletteJson.Capture(definition),"Selected palette")),definition));
+            }
+        }
+        string label=treatment?"palette":"operation preset";
+        rows.Add(new("Load JSON file…",()=>jsonPopup.ShowFile("Load "+label+" · JSON path","Load",file=>Exchange(()=>RestoreJson(treatment,SemanticJsonFile.Read(file),"Loaded "+label)))));
+        if(treatment||OperationPresetJson.Supported(Inspector.Selected))
+        {
+            rows.Add(new("Save JSON file…",()=>jsonPopup.ShowFile("Save "+label+" · new JSON path","Save",file=>Exchange(()=>
+            {SemanticJsonFile.Save(file,CaptureJson(treatment));ShowStatus("Saved "+label+": "+file);}))));
+            rows.Add(new("Copy JSON",()=>Exchange(()=>
+            {
+                var text=CaptureJson(treatment);
+                var binding=services.GetClipboard?.Invoke(treatment?PaletteMime:PresetMime);
+                if(binding is not null)binding.Value=text;
+                else if(services.WriteClipboard is {} write)write(text);
+                else throw new InvalidOperationException("Clipboard is unavailable.");
+                ShowStatus("Copied committed "+label+" JSON.");
+            })));
+        }
+        rows.Add(new("Paste JSON",()=>Exchange(()=>
+        {
+            var binding=services.GetClipboard?.Invoke(treatment?PaletteMime:PresetMime);
+            var text=binding is not null?binding.Value:services.ReadClipboard?.Invoke();
+            if(text is null)throw new InvalidOperationException("No compatible clipboard text.");
+            RestoreJson(treatment,text,"Pasted "+label);
+        })));
+        jsonPopup.Show(treatment?"Palette · presets & interchange":"Operation presets",rows);
+    }
+
+    internal string CaptureJson(bool treatment)=>treatment?Inspector.CapturePalette():Inspector.CapturePreset();
+
+    internal bool RestoreJson(bool treatment,string json,string message)
+    {
+        if(Encoding.UTF8.GetByteCount(json)>SemanticJsonFile.MaximumBytes){Report("JSON exceeds the 4 MiB limit.",true);return false;}
+        bool ok=treatment?Inspector.RestorePalette(json,out var error):Inspector.RestorePreset(json,out error);
+        if(!ok){Report(error??"Invalid JSON.",true);return false;}
+        ShowStatus(message+". Apply remains explicit.");return true;
+    }
+
+    private void Exchange(Action action)
+    {
+        try{action();}
+        catch(Exception ex) when(ex is not OutOfMemoryException){Report("JSON interchange: "+ex.Message,true);}
+    }
 
     private CrystalTextEditor CreateEditor(CrystalPanelServices services)
     {
@@ -186,6 +251,7 @@ internal sealed class ImagePanel : ICrystalPanel
         else Add(footer, 0, y, size.Width, footerHeight);
         if (palette.Visible) Add(palette.Layout, 0, 0, size.Width, size.Height);
         if(svgSpecimens.Visible)Add(svgSpecimens.Layout,0,0,size.Width,size.Height);
+        if(jsonPopup.Visible)Add(jsonPopup.Layout,0,0,size.Width,size.Height);
         yield return new(owner, size, "CrystalImageLab", orientation, slots);
 
         void Row(ILayoutParticipant field, ILayoutParticipant button)
@@ -365,7 +431,7 @@ internal sealed class ImagePanel : ICrystalPanel
     public bool OnCloseRequested()
     {
         if (disposed) return true;
-        palette.Cancel();svgSpecimens.Cancel();
+        palette.Cancel();svgSpecimens.Cancel();jsonPopup.Cancel();
         if (closeAuthorized) return !processing.IsBusy;
         if (!processing.IsBusy && !Documents.Any(d => d.IsModified)) return true;
         if (!closePrompt)
@@ -443,7 +509,7 @@ internal sealed class ImagePanel : ICrystalPanel
 
     private void SelectedChanged()
     {
-        palette.Cancel();svgSpecimens.Cancel();
+        palette.Cancel();svgSpecimens.Cancel();jsonPopup.Cancel();
         Inspector.SetTypesetDiagnostics(null);
         ClearPreview(); previewRequested=previewDesired=null;
         CancelDiscard();
@@ -526,6 +592,7 @@ internal sealed class ImagePanel : ICrystalPanel
 
     public bool Handle(CrystalPanelKey key)
     {
+        if(jsonPopup.Visible){if(!key.OtherModifiers){jsonPopup.SetFocus(true);jsonPopup.KeyDown(key.Key,key.Shift,key.Control);}return true;}
         if(svgSpecimens.Visible){if(!key.OtherModifiers){svgSpecimens.SetFocus(true);svgSpecimens.KeyDown(key.Key,key.Shift,key.Control);}return true;}
         if (palette.Visible) { if (!key.OtherModifiers) { palette.SetFocus(true); palette.KeyDown(key.Key, key.Shift, key.Control); } return true; }
         if (key.OtherModifiers) return false;
@@ -560,7 +627,7 @@ internal sealed class ImagePanel : ICrystalPanel
         processing.Dispose();
         ClearPreview();
         Host.Dispose();
-        palette.Dispose();svgSpecimens.Dispose();
+        palette.Dispose();svgSpecimens.Dispose();jsonPopup.Dispose();
         orbit.Dispose();
         Inspector.Dispose();
         discard.Dispose();

@@ -1,6 +1,7 @@
 # NewLib
 
 [New · CrystalImageLab Path Art](DotNet/Apps/CrystalImageLab/PathArt.md) — SVG geometry, centerline treatment and independent palette scale.
+[Semantic JSON and artistic interchange](DotNet/Apps/CrystalImageLab/SemanticJson.md) — portable palettes and operation presets.
 
 [Prepared fill classification](DotNet/Libs/NewLib/NewLib_Crystal/PreparedFill.md) — original-curve integer-sample classification without an area-sized mask.
 

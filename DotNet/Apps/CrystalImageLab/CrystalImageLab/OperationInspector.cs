@@ -24,7 +24,10 @@ internal sealed class OperationInspector : IDisposable
     private readonly List<(CrystalText Text, CrystalButton Button)> buttons = [];
     private readonly Dictionary<ImageOperation, ParameterEditor[]> editors = [];
     private readonly CrystalButton[] selectors;
-    private readonly CrystalButton[] typesetPages, treatmentPresets;
+    private readonly CrystalButton[] typesetPages;
+    private readonly CrystalButton paletteActions,presetActions;
+    private readonly Action closeJson;
+    private bool restoring;
     private readonly CrystalButton useTypography,useSvg,specimens,loadSvg,toggleMarkup,revertMarkup,paletteIdentity;
     private readonly CrystalTextEditor svgFile;
     private readonly LayoutParticipant svgFileLayout,svgFileLabel;
@@ -120,7 +123,7 @@ internal sealed class OperationInspector : IDisposable
     internal void CaptureActive(string id) => editors[Selected].Single(e => e.Parameter.Id == id).CaptureActive();
 
     internal OperationInspector(AnsiSkiaRenderer renderer, Func<CrystalTextEditor> createEditor, Action applyOperation, Action redraw,
-        Func<ImageOperation, IParameter, ParameterEditorKind?>? presentationOverride = null, Action<Action<rgba_f>>? showPalette = null, Action? closePalette = null, Action<Action<string>>? showSpecimens = null, Action? closeSpecimens = null)
+        Func<ImageOperation, IParameter, ParameterEditorKind?>? presentationOverride = null, Action<Action<rgba_f>>? showPalette = null, Action? closePalette = null, Action<Action<string>>? showSpecimens = null, Action? closeSpecimens = null, Action<bool>? showJson = null, Action? closeJson = null)
     {
         this.renderer = renderer;
         this.redraw = redraw;
@@ -128,6 +131,7 @@ internal sealed class OperationInspector : IDisposable
         this.closePalette = closePalette ?? (() => { });
         this.showSpecimens=showSpecimens??(_=>{});
         this.closeSpecimens=closeSpecimens??(()=>{});
+        this.closeJson=closeJson??(()=>{});
 
         resize = operations.OfType<ResizeOperation>().Single();
         aspect = new(resize);
@@ -212,8 +216,8 @@ internal sealed class OperationInspector : IDisposable
         typeset.Source.ValueChanged+=SourceChanged;
         typesetPages = Enum.GetValues<PathArtPage>().Select(page=>Button(page==PathArtPage.Svg?"SVG":page.ToString(),()=>
         { this.closePalette(); this.closeSpecimens(); SelectTypesetPage(page); })).ToArray();
-        treatmentPresets = new[] {"Ion", "Moonlight", "Ember", "Metal"}.Select((name,i)=>Button(name,()=>
-        { if(Selected is TypesetOperation t) t.Treatment.Value=TypesetOperation.Preset(i); })).ToArray();
+        paletteActions=Button("Palette ▸",()=>showJson?.Invoke(true));
+        presetActions=Button("Preset ▸",()=>showJson?.Invoke(false));
         reset = Button("Defaults", Reset);
         apply = Button("Apply →", applyOperation);
         foreach (var (pair, _, _) in links)
@@ -226,11 +230,52 @@ internal sealed class OperationInspector : IDisposable
         Update();
     }
 
+    internal string CapturePalette()=>PaletteJson.Capture(PathArt.Treatment.Value);
+    internal string CapturePreset()=>OperationPresetJson.Capture(Selected);
+
+    internal bool RestorePalette(string json,out string? error)
+    {
+        if(!PaletteJson.TryParse(json,out var document,out error))return false;
+        if(((IParameter)PathArt.Treatment).Validate(document!.Value) is {} invalid){error=invalid;return false;}
+        PathArt.Treatment.Value=document.Value;
+        editors[PathArt].Single(e=>ReferenceEquals(e.Parameter,PathArt.Treatment)).Synchronize();
+        linkError=null;Update();return true;
+    }
+
+    internal bool RestorePreset(string json,out string? error)
+    {
+        if(!OperationPresetJson.TryPrepare(json,operations,out var preset,out error))return false;
+        var operation=preset!.Operation;
+        // These are presentation links, not persisted configuration. Withdraw them
+        // before explicit assignments so one value cannot rewrite another.
+        // All application parameters are local storage, with deterministic validation.
+        restoring=true;
+        try
+        {
+            foreach(var (pair,_,_) in links)
+                if(operation.Parameters.Contains(pair.First)&&pair.IsLinked)
+                {
+                    var assignments=preset.Restoration.Assignments;
+                    if(!Equals(assignments.Single(a=>ReferenceEquals(a.Parameter,pair.First)).Value,
+                        assignments.Single(a=>ReferenceEquals(a.Parameter,pair.Second)).Value))
+                        pair.SetLinked(false);
+                }
+            if(ReferenceEquals(operation,resize)&&aspect.IsLinked)aspect.SetLinked(false);
+            preset.Restoration.Commit();
+            Select(operation);
+            foreach(var editor in editors[operation])editor.Synchronize();
+            linkError=null;
+        }
+        finally{restoring=false;Host.InvalidateLayout();Update();}
+        // Preview is polled after the UI event returns; no intermediate request is submitted.
+        return true;
+    }
+
     internal void Select(ImageOperation operation)
     {
         if (!editors.ContainsKey(operation)) throw new ArgumentException("Unknown operation.");
         if (ReferenceEquals(Selected, operation)) return;
-        closePalette();closeSpecimens();
+        closePalette();closeSpecimens();closeJson();
         WithdrawPreview();
         Selected = operation;
         SetTypesetDiagnostics(null);
@@ -404,6 +449,7 @@ internal sealed class OperationInspector : IDisposable
 
     private void Update()
     {
+        if(restoring)return;
         for (int i = 0; i < selectors.Length; i++)
         {
             var style = ReferenceEquals(operations[i], Selected) ? Ion.TabButton with { Border = Ion.Cyan, Background = Ion.Obsidian } : Ion.TabButton;
@@ -533,8 +579,7 @@ internal sealed class OperationInspector : IDisposable
             else
             {
                 var palette=current.Single(e=>e.Kind==ParameterEditorKind.Palette);
-                float presetWidth=w/treatmentPresets.Length;
-                for(int i=0;i<treatmentPresets.Length;i++)Add(treatmentPresets[i].Layout,i*presetWidth,y,presetWidth-2,row);
+                Add(paletteActions.Layout,0,y,w-4,row);
                 y+=row;
                 Add(palette.Layout,4,y,w-8,TreatmentEditor.PreferredRows*row);y+=TreatmentEditor.PreferredRows*row;
                 AddEditor(current.Single(e=>e.Parameter.Id=="opacity"),0,y,w);y+=row;
@@ -626,8 +671,10 @@ internal sealed class OperationInspector : IDisposable
 
         void AddActions(float x, float top, float width)
         {
-            Add(reset.Layout, x + 4, top, Math.Min(140, width / 2 - 4), row);
-            Add(apply.Layout, x + Math.Max(width / 2, width - 150), top, Math.Min(150, width / 2), row);
+            float third=width/3;
+            Add(reset.Layout,x+4,top,Math.Min(140,third-6),row);
+            Add(presetActions.Layout,x+third,top,Math.Min(140,third-2),row);
+            Add(apply.Layout,x+width-Math.Min(150,third),top,Math.Min(150,third),row);
         }
 
         void Add(ILayoutParticipant layout, float x, float top, float width, float height)

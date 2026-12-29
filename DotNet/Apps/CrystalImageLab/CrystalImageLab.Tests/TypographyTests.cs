@@ -80,35 +80,35 @@ public sealed class TypographyTests
 
         // The anchor at zero sits at 60% across the [-12,8] domain.
         float x = 5 + 390 * .6f;
-        host.PointerDown(new PointF(x, 22), CrystalMouseButton.Left);
+        host.PointerDown(new PointF(x, 13), CrystalMouseButton.Left);
         Assert.Equal(3, editor.SelectedIndex);
-        host.PointerMove(new PointF(x + 19.5f, 22));
+        host.PointerMove(new PointF(x + 19.5f, 13));
         Assert.Equal(1, p.Value.Stops[3].Position!.Value, 5);
         Assert.Same(plan, host.Accepted);
-        host.PointerMove(new PointF(x + 39, 22));
+        host.PointerMove(new PointF(x + 39, 13));
         Assert.Equal(2, p.Value.Stops[3].Position!.Value, 5);
         Assert.Null(p.Value.Stops[4].Position); // distributed neighbors follow
         var beforeCrossing = p.Value;
-        host.PointerMove(new PointF(401, 22)); // would coincide with final anchor
+        host.PointerMove(new PointF(401, 13)); // would coincide with final anchor
         Assert.Same(beforeCrossing, p.Value);
-        host.PointerUp(new PointF(401, 22), CrystalMouseButton.Left);
+        host.PointerUp(new PointF(401, 13), CrystalMouseButton.Left);
         Assert.Same(beforeCrossing, p.Value);
 
         // A hollow marker only selects; it never turns into an anchor by dragging.
         float distributed = 5 + 390 * (float)((p.Value.Resolved.Stops[4].Position + 12) / 20);
-        host.PointerDown(new PointF(distributed, 22), CrystalMouseButton.Left);
+        host.PointerDown(new PointF(distributed, 13), CrystalMouseButton.Left);
         Assert.Equal(4, editor.SelectedIndex);
-        host.PointerMove(new PointF(distributed - 30, 22));
-        host.PointerUp(new PointF(distributed - 30, 22), CrystalMouseButton.Left);
+        host.PointerMove(new PointF(distributed - 30, 13));
+        host.PointerUp(new PointF(distributed - 30, 13), CrystalMouseButton.Left);
         Assert.Same(beforeCrossing, p.Value);
 
         // The externally supplied replacement wins over an in-flight drag.
         x = 5 + 390 * .7f;
-        host.PointerDown(new PointF(x, 22), CrystalMouseButton.Left);
+        host.PointerDown(new PointF(x, 13), CrystalMouseButton.Left);
         var replacement = Palette();
         p.Value = replacement;
-        host.PointerMove(new PointF(x - 40, 22));
-        host.PointerUp(new PointF(x - 40, 22), CrystalMouseButton.Left);
+        host.PointerMove(new PointF(x - 40, 13));
+        host.PointerUp(new PointF(x - 40, 13), CrystalMouseButton.Left);
         Assert.Same(replacement, p.Value);
     }
 

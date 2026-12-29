@@ -6,6 +6,7 @@ Each open image has an independent document and working image. The promoted
 CrystalTabs control presents one document at a time. The operation inspector
 creates independent floating-point results without editing their source. See
 [CrystalTabs architecture](CrystalTabs.md) and [described parameters and reusable editor integration](DescribedParameters.md).
+[Semantic JSON and artistic interchange](SemanticJson.md) — palette browser, files, clipboard and complete operation presets.
 CrystalTabs, CrystalSlider and CrystalLockGlyph are provided by CrystalSkia.net;
 Parameter<T> and its metadata come from JWCEssentials.net.Binding.
 

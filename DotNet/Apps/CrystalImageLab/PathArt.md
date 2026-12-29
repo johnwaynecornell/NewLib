@@ -337,3 +337,10 @@ differed at 189 samples, prepared at zero.
   cost. Drag, switch documents and close while a worker operates.
 - Run the headless specimen with 1 and 4 workers on Wayland and Windows
   to compare your actual font/native Skia environment with its own reference.
+
+## Artistic interchange
+
+Use the Treatment Palette popup to browse swatches and exchange portable
+palettes. The Preset popup saves complete Path Art settings, both sources
+and their independent scales. See [Semantic JSON](SemanticJson.md) for the
+versioned formats, file protection, clipboard behavior and smoke procedure.

@@ -311,56 +311,12 @@ public sealed class CrystalPaletteEditor : CrystalParameterEditor
         canvas.DrawText(text, r.Left + 12, r.Top + (r.Height + font.Size) / 2 - 2, font, paint);
     }
 
-    // The strip includes both the distribution domain and all explicit anchors.
-    // A gesture freezes this transform so endpoint motion doesn't rescale itself.
-    private readonly record struct StripRange(double Minimum, double Maximum)
-    {
-        internal static StripRange Of(PaletteDefinition value) => new(
-            Math.Min(value.DomainMinimum, value.Resolved.Minimum),
-            Math.Max(value.DomainMaximum, value.Resolved.Maximum));
-        internal double Fraction(double value)
-        {
-            double span = Maximum - Minimum;
-            return Math.Clamp(double.IsFinite(span) ? (value - Minimum) / span :
-                (value / 2 - Minimum / 2) / (Maximum / 2 - Minimum / 2), 0, 1);
-        }
-        internal double At(double fraction)
-        {
-            fraction = Math.Clamp(fraction, 0, 1);
-            if (fraction == 0) return Minimum;
-            if (fraction == 1) return Maximum;
-            return Minimum * (1 - fraction) + Maximum * fraction;
-        }
-    }
+    private float MarkerInset => PaletteStrip.Inset(strip.Width);
+    private float MarkerX(PaletteStrip.Range range, double value) => PaletteStrip.X(range,strip.Width,value);
 
-    private float MarkerInset => Math.Min(5, strip.Width / 4);
-    private float MarkerX(StripRange range, double value) =>
-        MarkerInset + (strip.Width - 2 * MarkerInset) * (float)range.Fraction(value);
-
-    private void DrawStrip(SKCanvas canvas)
-    {
-        if (strip.Width <= 0 || strip.Height <= 0) return;
-        var v = Value.Resolved;
-        var range = markerPicker.Range ?? StripRange.Of(Value);
-        using var paint = new SKPaint { IsAntialias = true };
-        float top = strip.Top, h = strip.Height * .65f;
-        ColorParameterEditor.DrawSwatch(canvas, new(strip.Left, top, strip.Right, top + h), default);
-        int n = Math.Clamp((int)strip.Width, 1, 1024);
-        for (int i = 0; i < n; i++)
-        {
-            double fraction = ((i + .5) * strip.Width / n - MarkerInset) / (strip.Width - 2 * MarkerInset);
-            paint.Color = ColorParameterEditor.DisplayColor(DisplayProjection(v.Evaluate(range.At(fraction))));
-            canvas.DrawRect(SKRect.Create(strip.Left + i * strip.Width / n, top, strip.Width / n + .1f, h), paint);
-        }
-        float markerY = top + h + (strip.Height - h) / 2;
-        for (int i = 0; i < v.Stops.Count; i++)
-        {
-            paint.Color = i == selected ? options.SliderStyle.Accent : options.Renderer.DefaultFg;
-            paint.Style = Value.Stops[i].Position.HasValue ? SKPaintStyle.Fill : SKPaintStyle.Stroke;
-            canvas.DrawCircle(strip.Left + MarkerX(range, v.Stops[i].Position), markerY,
-                i == selected ? 4 : 3, paint);
-        }
-    }
+    private void DrawStrip(SKCanvas canvas) => PaletteStrip.Draw(canvas,
+        new(strip.Left,strip.Top,strip.Right,strip.Bottom),Value,options.SliderStyle.Accent,selected,
+        markerPicker.Range??PaletteStrip.Range.Of(Value));
 
     private sealed class MarkerPicker(CrystalPaletteEditor owner) : ICrystalInteractionTarget, ICrystalInvalidation
     {
@@ -368,7 +324,7 @@ public sealed class CrystalPaletteEditor : CrystalParameterEditor
         private float offset, lastX;
         private bool writing;
         private int index = -1;
-        public StripRange? Range { get; private set; }
+        public PaletteStrip.Range? Range { get; private set; }
         public RectangleF Bounds { get => owner.strip; set => owner.strip = value; }
         public event Action? LayoutChanged { add { } remove { } }
         public event Action? RedrawRequested;
@@ -388,7 +344,7 @@ public sealed class CrystalPaletteEditor : CrystalParameterEditor
             if (button != CrystalMouseButton.Left || Bounds.Width <= 0) return;
             CancelPointerCapture();
             var value = owner.Value;
-            var range = StripRange.Of(value);
+            var range = PaletteStrip.Range.Of(value);
             int nearest = Enumerable.Range(0, value.Stops.Count).MinBy(i =>
                 Math.Abs(owner.MarkerX(range, value.Resolved.Stops[i].Position) - position.X));
             float marker = owner.MarkerX(range, value.Resolved.Stops[nearest].Position);
@@ -396,7 +352,7 @@ public sealed class CrystalPaletteEditor : CrystalParameterEditor
             // All strip clicks select; only a grab close to a filled marker
             // begins a drag. A distributed stop remains distributed.
             if (!ReferenceEquals(value, owner.Value) || !owner.Enabled || owner.parameter.IsReadOnly || !value.Stops[nearest].Position.HasValue ||
-                Math.Abs(marker - position.X) > 8 || position.Y < Bounds.Height * .55f) return;
+                Math.Abs(marker - position.X) > 8 || Math.Abs(position.Y-Bounds.Height/2)>Math.Min(8,Bounds.Height*.35f)) return;
             Range = range;
             expected = value;
             index = nearest;
