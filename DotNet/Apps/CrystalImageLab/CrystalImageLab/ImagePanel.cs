@@ -122,8 +122,8 @@ internal sealed class ImagePanel : ICrystalPanel
     event Action? ICrystalInvalidation.LayoutChanged { add { } remove { } }
     public event Action? RedrawRequested;
 
-    private const string PaletteMime="application/vnd.newage.palette+json";
-    private const string PresetMime="application/vnd.newage.operation-preset+json";
+    private static readonly CrystalClipboardTextFormat PaletteMime = new("application/vnd.newage.palette+json", ["application/json", "text/plain"], ["application/json", "text/plain"]);
+    private static readonly CrystalClipboardTextFormat PresetMime = new("application/vnd.newage.operation-preset+json", ["application/json", "text/plain"], ["application/json", "text/plain"]);
 
     internal void ShowJsonActions(bool treatment)
     {
@@ -148,7 +148,7 @@ internal sealed class ImagePanel : ICrystalPanel
             rows.Add(new("Copy JSON",()=>Exchange(()=>
             {
                 var text=CaptureJson(treatment);
-                var binding=services.GetClipboard?.Invoke(treatment?PaletteMime:PresetMime);
+                var binding=services.GetClipboardText?.Invoke(treatment?PaletteMime:PresetMime);
                 if(binding is not null)binding.Value=text;
                 else if(services.WriteClipboard is {} write)write(text);
                 else throw new InvalidOperationException("Clipboard is unavailable.");
@@ -157,7 +157,7 @@ internal sealed class ImagePanel : ICrystalPanel
         }
         rows.Add(new("Paste JSON",()=>Exchange(()=>
         {
-            var binding=services.GetClipboard?.Invoke(treatment?PaletteMime:PresetMime);
+            var binding=services.GetClipboardText?.Invoke(treatment?PaletteMime:PresetMime);
             var text=binding is not null?binding.Value:services.ReadClipboard?.Invoke();
             if(text is null)throw new InvalidOperationException("No compatible clipboard text.");
             RestoreJson(treatment,text,"Pasted "+label);
@@ -336,6 +336,7 @@ internal sealed class ImagePanel : ICrystalPanel
         if (disposed) return;
         if (palette.Visible) Host.FocusChild(palette);
         if(svgSpecimens.Visible)Host.FocusChild(svgSpecimens);
+        if(jsonPopup.Visible)Host.FocusChild(jsonPopup);
         if(processing.IsBusy) SchedulePreview();
         if (!processing.TryTake(out var completion)) { SchedulePreview(); return; }
         processingLabel = null;
