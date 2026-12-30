@@ -11,9 +11,12 @@ namespace CrystalImageLab;
 
 /// <summary>Action rows and a separate, compact file-path presentation. The composer supplies
 /// semantic actions; neither JSON nor file IO belongs to the popup.</summary>
-internal sealed class JsonObjectPopup : ICrystalSkia, ICrystalInteractionTarget, ICrystalInvalidation, IDisposable
+internal sealed class JsonObjectPopup : ICrystalSkia, ICrystalInteractionTarget, ICrystalInvalidation, IDisposable, ICrystalContextTarget
 {
-    internal sealed record Row(string Label,Action Action,PaletteDefinition? Preview=null);
+    internal sealed record Row(string Label,Action Action,PaletteDefinition? Preview=null)
+    {
+        internal Func<bool>? CanExecute { get; init; }
+    }
     private readonly AnsiSkiaRenderer renderer;
     private readonly CrystalPopupHost popup=new(){BackdropColor=Color.FromArgb(176,0,0,0),BorderColor=Color.Cyan};
     private readonly CrystalListSource rows=new();
@@ -132,6 +135,14 @@ internal sealed class JsonObjectPopup : ICrystalSkia, ICrystalInteractionTarget,
         canvas.DrawText(title,popup.Bounds.Left,popup.Bounds.Top-6,font,paint);
     }
     private PointF Absolute(PointF p)=>new(p.X+bounds.X,p.Y+bounds.Y);
+    public CrystalContextRequest? GetContextRequest(PointF? position)
+    {
+        if (!Visible || !fileMode) return null;
+        PointF? local = position is { } p ? new(p.X + bounds.X - popup.Bounds.X, p.Y + bounds.Y - popup.Bounds.Y) : null;
+        if (popup.GetContextRequest(local) is not { } request) return null;
+        return request with { Anchor = new(request.Anchor.X + popup.Bounds.X - bounds.X,
+            request.Anchor.Y + popup.Bounds.Y - bounds.Y) };
+    }
     public void PointerDown(PointF p,CrystalMouseButton button)
     {
         var point=Absolute(p);

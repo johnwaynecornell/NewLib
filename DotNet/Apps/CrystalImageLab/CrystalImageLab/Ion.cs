@@ -20,6 +20,12 @@ internal static class Ion
     internal static readonly SKColor Border = SKColor.Parse("#35414E");
     internal static readonly SKColor Viewport = SKColor.Parse("#262626");
     internal static string Family => OperatingSystem.IsWindows() ? "Segoe UI" : "DejaVu Sans";
+    internal static CrystalCommandMenuStyle ContextMenu { get; } = new()
+    {
+        Width = 265, HeaderHeight = 29, RowHeight = 28, Padding = 6, CornerRadius = 5,
+        Background = Graphite, Border = Cyan, Foreground = Foreground,
+        Disabled = Secondary, Highlight = Border, Shortcut = Violet
+    };
     internal static CrystalButtonStyle Button { get; } = new()
     {
         Background = Graphite, HoverBackground = SKColor.Parse("#26383C"),

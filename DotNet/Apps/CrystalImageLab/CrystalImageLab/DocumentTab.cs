@@ -75,6 +75,10 @@ internal sealed class DocumentTab : ICrystalTabItem
             Host = new(new LayoutParticipant(Suggest, Arrange));
             Host.Bind(title);
             Host.Bind(close);
+            Host.ContextMenuProvider = position => CrystalContextMenu.Create(
+                position ?? new PointF(0, Host.Bounds.Height), "Document",
+                [new("Select document", () => tab.select(tab)), new("Close document", () => tab.close(tab))],
+                tab.renderer.GetFont(tab.renderer.GetTypeface(Ion.Family), 14, false, false), Ion.ContextMenu);
             Refresh();
         }
 

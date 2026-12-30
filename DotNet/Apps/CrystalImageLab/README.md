@@ -322,3 +322,30 @@ Use Geometric detail in Typography to trade curve fidelity for fewer edges,
 with completed field counts and timing shown alongside the numeric editor.
 See [the typography guide](Typography.md) for controls, field caching, limits,
 headless specimens and the Wayland/Windows smoke checklist.
+
+## Contextual interaction
+
+Right-click in path, typography, SVG markup or numeric text editors for
+Cut/Copy/Paste/Delete selection/Select all. Menu or Shift+F10 invokes the
+focused editor. Right-click retains the caret and selection even outside
+the selected text. Escape, outside-click, layout changes or window focus loss
+withdraw the context. Text shortcuts use the same editing capabilities.
+
+Right-click the palette strip or unused palette-editor space for Browse presets,
+file load/save and Copy/Paste JSON. Text fields inside the palette take priority
+with their own text menus. The visible Palette button stays available and both
+paths use the same semantic JSON actions. Clipboard discovery is only an
+availability hint; pasted content still goes through validation. Right-click a
+document tab for Select document or Close document; the latter follows the
+existing discard confirmation. No additional document state or operation is
+introduced.
+
+Wayland/Windows smoke: select inside/outside a text selection and test Unicode
+copy and paste; check that an invalid SVG/numeric draft is unchanged simply by
+opening/dismissing. Test Menu/Shift+F10, arrows and Enter, Escape and outside
+dismissal, edge placement, resize, repeated invocation, and shutdown. Copy an
+authored palette via context, change it, paste and confirm exact restoration;
+paste incompatible JSON and confirm no partial mutation or Apply. Use the
+visible Palette browser as before. Try selecting and closing a different
+document via its header, including cancel/confirm discard for unsaved artwork.
+Switch document or close the app while a context is open.

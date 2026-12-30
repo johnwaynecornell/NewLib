@@ -88,6 +88,66 @@ public sealed class SemanticJsonTests
         Assert.Throws<InvalidOperationException>(()=>OperationPresetJson.Capture(new InterpolateOperation()));
     }
 
+    [Fact]
+    public void ContextualPaletteUsesSameValidatedInterchangeAndLiveFormatAvailability()
+    {
+        string? clipboard = null;
+        IReadOnlyList<string> formats = ["text/plain"];
+        using var panel = new ImagePanel(new CrystalPanelServices
+        {
+            ReadClipboard = () => clipboard,
+            WriteClipboard = value => clipboard = value,
+            ClipboardFormats = () => formats
+        }, null);
+        using var popup = new CrystalContextualPopup();
+        var op = PathArt(panel);
+        Configure(op, PathGeometrySource.Svg);
+        panel.Inspector.Select(op);
+        string expected = panel.CaptureJson(true);
+        panel.Inspector.SelectTypesetPage(PathArtPage.Treatment);
+        var bounds = new System.Drawing.RectangleF(0, 0, 1120, 760);
+        void Open()
+        {
+            var plan = Assert.Single(panel.Host.Layout.Suggest((bounds.Width, bounds.Height)));
+            panel.Host.Layout.Arrange(plan, (0, 0));
+            panel.Host.SetFocus(true);
+            var inspector = panel.Inspector.Host.Bounds;
+            var editor = panel.Inspector.TreatmentEditor.Host.Bounds;
+            // Actual nested, hit-tested palette strip, not a direct provider invocation.
+            var point = new System.Drawing.PointF(inspector.X + editor.X + 10, inspector.Y + editor.Y + 5);
+            var request = Assert.IsType<CrystalContextRequest>(panel.Host.GetContextRequest(point));
+            Assert.True(popup.Show(request, bounds));
+        }
+        void Down(int count)
+        {
+            for (int i = 0; i < count; i++) popup.KeyDown(KeyCode.Down, false, false);
+        }
+        void Enter() => popup.KeyDown(KeyCode.Enter, false, false);
+
+        Open();
+        Down(3); Enter(); // Browse, Load, Save, Copy
+        Assert.Equal(expected, clipboard);
+        op.Treatment.Value = TypesetOperation.Preset(3);
+        Open();
+        Down(4); Enter();
+        Assert.Equal(expected, panel.CaptureJson(true));
+
+        clipboard = "not JSON";
+        Open();
+        Down(4); Enter();
+        Assert.Equal(expected, panel.CaptureJson(true));
+
+        // The compatible representation disappears after construction. Activation is rechecked.
+        clipboard = PaletteJson.Capture(TypesetOperation.Preset(0));
+        Open();
+        Down(4);
+        formats = ["image/png"];
+        Enter();
+        Assert.True(popup.IsVisible);
+        Assert.Equal(expected, panel.CaptureJson(true));
+        popup.Close();
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

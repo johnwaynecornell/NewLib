@@ -1,4 +1,6 @@
 using CrystalSkia.net;
+using CrystalCatalystLibrary.net;
+using System.Drawing;
 using NewLib;
 using Xunit;
 
@@ -62,6 +64,47 @@ public sealed class DocumentTests : IDisposable
         Assert.Null(panel.SelectedDocument);
         Assert.True(panel.OpenPath(one));
         Assert.NotSame(aImage, panel.SelectedDocument!.Image);
+    }
+
+    [Fact]
+    public void HeaderContextSelectsAndUsesExistingDiscardPolicy()
+    {
+        using var panel = new ImagePanel(new CrystalPanelServices(), null);
+        using var popup = new CrystalContextualPopup();
+        Assert.True(panel.OpenPath(Image("source.png", 4, 4, new(.5f, .25f, 0, 1))));
+        var original = panel.SelectedDocument!;
+        Assert.True(panel.ApplySelectedOperation());
+        Complete(panel);
+        var generated = panel.SelectedDocument!;
+        Assert.True(generated.IsModified);
+        var surface = new RectangleF(0, 0, 1000, 720);
+
+        void Header(float x)
+        {
+            var plan = Assert.Single(panel.Host.Layout.Suggest((surface.Width, surface.Height)));
+            panel.Host.Layout.Arrange(plan, (0, 0));
+            panel.Host.SetFocus(true);
+            var point = new PointF(x, panel.Inspector.Host.Bounds.Bottom + 12);
+            var request = Assert.IsType<CrystalContextRequest>(panel.Host.GetContextRequest(point));
+            Assert.True(popup.Show(request, surface));
+        }
+
+        Header(15);
+        Assert.Same(generated, panel.SelectedDocument); // right-click itself does not select
+        popup.KeyDown(KeyCode.Enter, false, false);
+        Assert.Same(original, panel.SelectedDocument);
+        Header(175);
+        popup.KeyDown(KeyCode.Down, false, false);
+        popup.KeyDown(KeyCode.Enter, false, false);
+        Assert.Same(generated, panel.PendingDiscard);
+        Assert.Equal(2, panel.Documents.Count);
+        panel.CancelDiscard();
+        Header(175);
+        popup.KeyDown(KeyCode.Down, false, false);
+        popup.KeyDown(KeyCode.Enter, false, false);
+        panel.ConfirmDiscard();
+        Assert.Single(panel.Documents);
+        Assert.Same(original, panel.SelectedDocument);
     }
 
     [Fact]
