@@ -89,6 +89,63 @@ public sealed class SemanticJsonTests
     }
 
     [Fact]
+    public void ImageLabDefaultTextContextReachesFilePopupAndWithdrawsWithIt()
+    {
+        string? clipboard = null;
+        using var panel = new ImagePanel(new CrystalPanelServices
+        {
+            ReadClipboard = () => clipboard,
+            WriteClipboard = value => clipboard = value
+        }, null);
+        using var overlay = new CrystalContextualPopup();
+        var surface = new System.Drawing.RectangleF(0, 0, 480, 600);
+        var standard = panel.Host.ContextFallbackProvider;
+        Assert.NotNull(standard);
+        CrystalTextEditor? invoked = null;
+        panel.Host.ContextFallbackProvider = (target, point) =>
+        {
+            invoked = Assert.IsType<CrystalTextEditor>(target);
+            Assert.Null(invoked.ContextMenuProvider);
+            return standard!(target, point);
+        };
+        Draw();panel.Host.SetFocus(true);
+        var input = Assert.IsType<CrystalContextRequest>(panel.Host.GetContextRequest(new System.Drawing.PointF(20,60)));
+        Assert.True(overlay.Show(input, surface));
+        Assert.NotNull(invoked);
+        var mainPath = invoked;
+        overlay.Close();
+
+        panel.Inspector.Select(PathArt(panel));
+        panel.ShowJsonActions(true);Draw();
+        panel.JsonPopup.KeyDown(KeyCode.Home,false,false);
+        for(int i=0;i<6;i++)panel.JsonPopup.KeyDown(KeyCode.Down,false,false); // Load JSON
+        panel.JsonPopup.KeyDown(KeyCode.Space,false,false);
+        Draw();
+        panel.JsonPopup.TextInput("palette.json");
+        var request = Assert.IsType<CrystalContextRequest>(panel.Host.GetContextRequest(new System.Drawing.PointF(60,270)));
+        Assert.NotSame(mainPath,invoked);
+        Assert.Equal("palette.json",invoked!.Text);
+        invoked.SelectAll();
+        Assert.True(overlay.Show(request,surface));
+        Assert.True(invoked.IsFocused);
+        overlay.KeyDown(KeyCode.Down,false,false);
+        overlay.KeyDown(KeyCode.Enter,false,false); // Copy
+        Assert.Equal("palette.json",clipboard);
+        Assert.False(overlay.IsVisible);
+        request = Assert.IsType<CrystalContextRequest>(panel.Host.GetContextRequest(null));
+        Assert.True(overlay.Show(request,surface));
+        panel.JsonPopup.Cancel();
+        Assert.False(overlay.Refresh());
+
+        void Draw()
+        {
+            var plan=Assert.Single(panel.Host.Layout.Suggest((surface.Width,surface.Height)));
+            panel.Host.Layout.Arrange(plan,(0,0));
+            using var bmp=new SKBitmap(480,600);using var canvas=new SKCanvas(bmp);panel.Host.OnDraw(canvas);
+        }
+    }
+
+    [Fact]
     public void ContextualPaletteUsesSameValidatedInterchangeAndLiveFormatAvailability()
     {
         string? clipboard = null;

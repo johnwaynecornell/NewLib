@@ -135,13 +135,15 @@ internal sealed class JsonObjectPopup : ICrystalSkia, ICrystalInteractionTarget,
         canvas.DrawText(title,popup.Bounds.Left,popup.Bounds.Top-6,font,paint);
     }
     private PointF Absolute(PointF p)=>new(p.X+bounds.X,p.Y+bounds.Y);
-    public CrystalContextRequest? GetContextRequest(PointF? position)
+    public CrystalContextRequest? GetContextRequest(PointF? position) => ResolveContext(position, null).Request;
+    public CrystalContextResolution ResolveContext(PointF? position, CrystalContextFallback? fallback)
     {
-        if (!Visible || !fileMode) return null;
+        if (!Visible || !fileMode) return default;
         PointF? local = position is { } p ? new(p.X + bounds.X - popup.Bounds.X, p.Y + bounds.Y - popup.Bounds.Y) : null;
-        if (popup.GetContextRequest(local) is not { } request) return null;
-        return request with { Anchor = new(request.Anchor.X + popup.Bounds.X - bounds.X,
-            request.Anchor.Y + popup.Bounds.Y - bounds.Y) };
+        var result = popup.ResolveContext(local, fallback);
+        if (result.Request is not { } request || result.Declined) return result;
+        return new(request with { Anchor = new(request.Anchor.X + popup.Bounds.X - bounds.X,
+            request.Anchor.Y + popup.Bounds.Y - bounds.Y) });
     }
     public void PointerDown(PointF p,CrystalMouseButton button)
     {
@@ -158,8 +160,11 @@ internal sealed class JsonObjectPopup : ICrystalSkia, ICrystalInteractionTarget,
         if(fileMode&&key==KeyCode.Tab&&!control){fileHost.MoveFocus(shift,true);return;}
         if(fileMode&&key is KeyCode.Enter or KeyCode.KP_Enter){SubmitFile();return;}
         if(control&&(int)key is >= 'A' and <= 'Z')key=(KeyCode)((int)key+'a'-'A');
+        bool editingFile = fileMode;
         popup.KeyDown(!fileMode&&key==KeyCode.Enter?KeyCode.Space:key,shift,control);Finish();
-        if(fileMode&&Visible&&!control&&path.IsFocused)
+        // A command-list activation may open a file editor; the activating key
+        // belongs to the old presentation and must not become its first character.
+        if(editingFile&&fileMode&&Visible&&!control&&path.IsFocused)
         {
             int code=(int)key;
             if(!OperatingSystem.IsWindows()&&(code&unchecked((int)0xff000000))==0x01000000)code&=0x00ffffff;

@@ -96,7 +96,13 @@ internal sealed class ImagePanel : ICrystalPanel
         tabs.SelectionChanged += SelectedChanged;
         tabs.PresentationFailed += (_, error) => Report("Tab presentation failed: " + error.Message, true);
         footer = Fill("Image information", r => footerArea = r);
-        Host = new(new LayoutParticipant(Suggest, Arrange));
+        Host = new(new LayoutParticipant(Suggest, Arrange))
+        {
+            ContextFallbackProvider = (target, position) => target is CrystalTextEditor editor
+                ? CrystalContextMenu.Text(editor, position,
+                    renderer.GetFont(renderer.GetTypeface(Ion.Family), 14, false, false), Ion.ContextMenu)
+                : null
+        };
         Host.Bind(header, DrawHeader);
         Host.Bind(inputLayout, input.OnDraw, input, input);
         Host.Bind(outputLayout, output.OnDraw, output, output);
@@ -224,9 +230,7 @@ internal sealed class ImagePanel : ICrystalPanel
             AccentColor = Ion.ToColor(Ion.Cyan),
             SelectionColor = Ion.ToColor(Ion.Border),
             WriteClipboardText = services.WriteClipboard,
-            ClipboardTextAvailable = () => CrystalContextMenu.HasPlainText(services.DiscoverClipboardFormats()),
-            ContextMenuProvider = (field, position) => CrystalContextMenu.Text(field, position,
-                renderer.GetFont(renderer.GetTypeface(Ion.Family), 14, false, false), Ion.ContextMenu)
+            ClipboardTextAvailable = () => CrystalContextMenu.HasPlainText(services.DiscoverClipboardFormats())
         };
         if (services.ReadClipboard is not null) editor.RequestClipboardText = () =>
         {

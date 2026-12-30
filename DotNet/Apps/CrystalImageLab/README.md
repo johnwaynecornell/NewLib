@@ -329,11 +329,13 @@ Right-click in path, typography, SVG markup or numeric text editors for
 Cut/Copy/Paste/Delete selection/Select all. Menu or Shift+F10 invokes the
 focused editor. Right-click retains the caret and selection even outside
 the selected text. Escape, outside-click, layout changes or window focus loss
-withdraw the context. Text shortcuts use the same editing capabilities.
+withdraw the context. Text shortcuts use the same editing capabilities. The panel supplies one
+composer-owned contextual fallback for text editors, including nested JSON
+file prompts; individual editors may specialize or decline the inherited menu.
 
 Right-click the palette strip or unused palette-editor space for Browse presets,
 file load/save and Copy/Paste JSON. Text fields inside the palette take priority
-with their own text menus. The visible Palette button stays available and both
+with the inherited text menus. The visible Palette button stays available and both
 paths use the same semantic JSON actions. Clipboard discovery is only an
 availability hint; pasted content still goes through validation. Right-click a
 document tab for Select document or Close document; the latter follows the
