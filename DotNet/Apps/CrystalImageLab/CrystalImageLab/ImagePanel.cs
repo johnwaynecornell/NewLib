@@ -84,6 +84,7 @@ internal sealed class ImagePanel : ICrystalPanel
                 _ => null
             }, callback=>{svgSpecimens.Cancel();jsonPopup.Cancel();palette.Show(callback);}, palette.Cancel,
             callback=>{palette.Cancel();jsonPopup.Cancel();svgSpecimens.Show(callback);},svgSpecimens.Cancel,ShowJsonActions,jsonPopup.Cancel);
+        Inspector.TreatmentEditor.Host.ContextMenuProvider = PaletteContext;
         header = Fill("Title", r => headerArea = r);
         inputLayout = Fill("Input path", r => input.Bounds = r);
         outputLayout = Fill("Output path", r => output.Bounds = r);
@@ -95,7 +96,13 @@ internal sealed class ImagePanel : ICrystalPanel
         tabs.SelectionChanged += SelectedChanged;
         tabs.PresentationFailed += (_, error) => Report("Tab presentation failed: " + error.Message, true);
         footer = Fill("Image information", r => footerArea = r);
-        Host = new(new LayoutParticipant(Suggest, Arrange));
+        Host = new(new LayoutParticipant(Suggest, Arrange))
+        {
+            ContextFallbackProvider = (target, position) => target is CrystalTextEditor editor
+                ? CrystalContextMenu.Text(editor, position,
+                    renderer.GetFont(renderer.GetTypeface(Ion.Family), 14, false, false), Ion.ContextMenu)
+                : null
+        };
         Host.Bind(header, DrawHeader);
         Host.Bind(inputLayout, input.OnDraw, input, input);
         Host.Bind(outputLayout, output.OnDraw, output, output);
@@ -129,10 +136,15 @@ internal sealed class ImagePanel : ICrystalPanel
     {
         if(closePrompt)return;
         palette.Cancel();svgSpecimens.Cancel();
+        jsonPopup.Show(treatment?"Palette · presets & interchange":"Operation presets", JsonRows(treatment));
+    }
+
+    private List<JsonObjectPopup.Row> JsonRows(bool treatment)
+    {
         var rows=new List<JsonObjectPopup.Row>();
         if(treatment)
         {
-            string[] names=["Ion","Moonlight","Ember","Metal"];
+            string[] names=["Ion","Moonlight","Ember","Metal","Prismatic Aura","Celestial Plasma"];
             for(int i=0;i<names.Length;i++)
             {
                 var definition=TypesetOperation.Preset(i);
@@ -153,7 +165,7 @@ internal sealed class ImagePanel : ICrystalPanel
                 else if(services.WriteClipboard is {} write)write(text);
                 else throw new InvalidOperationException("Clipboard is unavailable.");
                 ShowStatus("Copied committed "+label+" JSON.");
-            })));
+            })) { CanExecute = () => services.GetClipboardText is not null || services.WriteClipboard is not null });
         }
         rows.Add(new("Paste JSON",()=>Exchange(()=>
         {
@@ -161,8 +173,32 @@ internal sealed class ImagePanel : ICrystalPanel
             var text=binding is not null?binding.Value:services.ReadClipboard?.Invoke();
             if(text is null)throw new InvalidOperationException("No compatible clipboard text.");
             RestoreJson(treatment,text,"Pasted "+label);
-        })));
-        jsonPopup.Show(treatment?"Palette · presets & interchange":"Operation presets",rows);
+        })) { CanExecute = () => CanPasteJson(treatment) });
+        return rows;
+    }
+
+    private bool CanPasteJson(bool treatment)
+    {
+        var mime = treatment ? PaletteMime : PresetMime;
+        return (services.GetClipboardText is not null || services.ReadClipboard is not null) &&
+            (services.DiscoverClipboardFormats() is not { } formats ||
+                formats.Contains(mime.Name) || formats.Contains("application/json") || CrystalContextMenu.HasPlainText(formats));
+    }
+
+    private CrystalContextRequest? PaletteContext(PointF? position)
+    {
+        if (closePrompt || Inspector.Selected is not TypesetOperation) return null;
+        var document = SelectedDocument;
+        bool Current() => !disposed && !closePrompt && Inspector.Selected is TypesetOperation &&
+            ReferenceEquals(document, SelectedDocument);
+        var actions = new List<CrystalContextAction> { new("Browse presets…", () => ShowJsonActions(true), Current) };
+        // These are the same composer-owned actions as the visible browser, not competing restoration logic.
+        foreach (var row in JsonRows(true).Where(row => row.Preview is null))
+            actions.Add(new(row.Label, row.Action, () => Current() && row.CanExecute?.Invoke() != false));
+        var host = Inspector.TreatmentEditor.Host;
+        return CrystalContextMenu.Create(position ?? new PointF(0, host.Bounds.Height), "Palette", actions,
+            renderer.GetFont(renderer.GetTypeface(Ion.Family), 14, false, false), Ion.ContextMenu)
+            with { IsCurrent = Current };
     }
 
     // Formatting belongs to interchange presentation, not either semantic codec.
@@ -193,9 +229,10 @@ internal sealed class ImagePanel : ICrystalPanel
             TextColor = Ion.ToColor(Ion.Foreground),
             AccentColor = Ion.ToColor(Ion.Cyan),
             SelectionColor = Ion.ToColor(Ion.Border),
-            WriteClipboardText = services.WriteClipboard
+            WriteClipboardText = services.WriteClipboard,
+            ClipboardTextAvailable = () => CrystalContextMenu.HasPlainText(services.DiscoverClipboardFormats())
         };
-        editor.RequestClipboardText = () =>
+        if (services.ReadClipboard is not null) editor.RequestClipboardText = () =>
         {
             if (editor.IsFocused && services.ReadClipboard?.Invoke() is { } text)
                 editor.Paste(editor.MultiLine ? text.Replace("\r\n","\n").Replace("\r","\n").Replace("\0","") : text.Replace("\r", "").Replace("\n", "").Replace("\0", ""));

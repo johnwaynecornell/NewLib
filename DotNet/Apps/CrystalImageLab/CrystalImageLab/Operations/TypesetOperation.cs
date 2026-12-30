@@ -99,6 +99,22 @@ internal sealed class TypesetOperation : ImageOperation, IDisposable
             new(0,new(1.1,.78,.29,1)),new(1.5,new(.21,.07,.025,1)),new(4,new(.95,.56,.14,1)),
             new(8,new(1.4,.95,.55,1)),new(14,new(.18,.28,.21,1)),new(24,new(.05,.18,.11,1))],
             -9,24,PaletteBoundary.Transparent,PaletteBoundary.Hold),
+        // Prismatic Aura: authored domain and extended-range color values.
+        4=>new([new(-64,new(.19,.07,.32,0)),new(-54,new(.39,.23,.88,.45)),
+            new(-46,new(.14,.37,1.05,.85)),new(-38,new(.07,.8,.92,.95)),
+            new(-30,new(.27,.86,.45,1)),new(-22,new(.95,.87,.28,1)),
+            new(-14,new(1.1,.59,.18,1)),new(-7,new(.95,.2,.26,1)),
+            new(-2,new(1.15,.65,.55,1)),new(0,new(1.15,1.08,.92,1)),
+            new(2,new(.92,.87,.75,1)),new(8,new(.12,.07,.22,1))],
+            -64,8,PaletteBoundary.Transparent,PaletteBoundary.Hold),
+        // Celestial Plasma: authored domain and extended-range color values.
+        5=>new([new(-32,new(.06,.12,.27,0)),new(-26,new(.08,.24,.52,.14)),
+            new(-20,new(.32,.23,.76,.38)),new(-14,new(.68,.19,.81,.65)),
+            new(-9,new(1,.38,.49,.85)),new(-5,new(1.3,.73,.36,.95)),
+            new(-2,new(1.45,1.2,.81,1)),new(0,new(1.3,1.35,1.4,1)),
+            new(1.5,new(.33,.85,1.2,.95)),new(4,new(.44,.27,.87,.72)),
+            new(8,new(.16,.08,.29,.25)),new(12,new(.06,.05,.16,0))],
+            -32,12,PaletteBoundary.Transparent,PaletteBoundary.Hold),
         _=>new([new(-12,new(.05,.4,.6,0)),new(-4,new(.1,.8,.9,.35)),new(0,new(.85,1,1,1)),
             new(2,new(.12,.25,.45,1)),new(6,new(.5,.25,.9,1)),new(12,new(.9,.8,1,1))],-12,12,PaletteBoundary.Transparent)
     };
