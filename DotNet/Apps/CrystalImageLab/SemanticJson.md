@@ -1,7 +1,10 @@
 # Semantic JSON and artistic interchange
 
 **Treatment → Palette ▸** opens a graphical palette browser (Ion, Moonlight,
-Ember, Metal) and Load/Save/Copy/Paste JSON actions. The preview uses the actual
+Ember, Metal, Prismatic Aura, Celestial Plasma) and Load/Save/Copy/Paste JSON
+actions. Prismatic Aura and Celestial Plasma retain their authored domains
+(−64 to 8 and −32 to 12), extended RGB values and endpoint policies; selecting
+either leaves both source palette scales unchanged. The preview uses the actual
 numerical palette domain (including resolved anchors outside the authored
 domain). White filled circles denote anchored stops; open circles denote
 distributed stops. Both are centered in the strip. Numeric zero and one have

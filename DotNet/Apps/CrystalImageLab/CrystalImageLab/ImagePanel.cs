@@ -138,7 +138,7 @@ internal sealed class ImagePanel : ICrystalPanel
         var rows=new List<JsonObjectPopup.Row>();
         if(treatment)
         {
-            string[] names=["Ion","Moonlight","Ember","Metal"];
+            string[] names=["Ion","Moonlight","Ember","Metal","Prismatic Aura","Celestial Plasma"];
             for(int i=0;i<names.Length;i++)
             {
                 var definition=TypesetOperation.Preset(i);

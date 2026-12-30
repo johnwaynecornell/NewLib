@@ -167,7 +167,7 @@ public class PathArtTests
     [Theory]
     [InlineData(320, 0)]
     [InlineData(1100, 1)]
-    public void TreatmentStripOffersMetalWithoutChangingSourceOrScale(int width, int sourceIndex)
+    public void TreatmentStripOffersPresetsWithoutChangingSourceOrScale(int width, int sourceIndex)
     {
         using var panel = new ImagePanel(new CrystalPanelServices(), null);
         var inspector = panel.Inspector;
@@ -179,7 +179,7 @@ public class PathArtTests
         operation.SvgPaletteScale.Value = 2;
         inspector.SelectTypesetPage(PathArtPage.Treatment);
 
-        for (int i = 0; i < 4; i++)
+        for (int i = 0; i < 6; i++)
         {
             var host = inspector.Host;
             var plan = Assert.Single(host.Layout.Suggest((width, inspector.PreferredHeight(width))));
@@ -208,7 +208,7 @@ public class PathArtTests
             Assert.Equal(8, operation.TypographyPaletteScale.Value);
             Assert.Equal(2, operation.SvgPaletteScale.Value);
         }
-        var metal = operation.Treatment.Value;
+        var metal = TypesetOperation.Preset(3);
         Assert.Equal(8, metal.Stops.Count);
         Assert.Equal(-9, metal.DomainMinimum);
         Assert.Equal(24, metal.DomainMaximum);
