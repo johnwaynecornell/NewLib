@@ -218,7 +218,7 @@ internal sealed class StudioPanel : ICrystalPanel
     {
         if(key.Key==KeyCode.Escape && palette.Visible){palette.Cancel();return true;}
         if(key.Key==KeyCode.F11 || key.Key==KeyCode.Escape && artOnly){TogglePresentation();return true;}
-        if(key.Control && key.Key==(KeyCode)'S'){Capture();return true;}
+        if(key.Control && !key.OtherModifiers && key.Key==KeyCode.S){Capture();return true;}
         if(Host.FocusedLeaf is not CrystalTextEditor field || field.IsReadOnly)
         {
             if(key.Key==KeyCode.Space && ReferenceEquals(Host.FocusedLeaf,artwork)){TogglePlay();return true;}

@@ -89,6 +89,48 @@ public sealed class SemanticJsonTests
     }
 
     [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void PopupUsesConsumerOwnedTypedClipboardPolicy(bool treatment)
+    {
+        string? clipboard=null;
+        var requested=new List<CrystalClipboardTextFormat>();
+        using var panel=new ImagePanel(new CrystalPanelServices
+        {
+            GetClipboardText=format=>
+            {
+                requested.Add(format);
+                return new BoundVar<string?>(()=>clipboard,value=>clipboard=value);
+            },
+            ReadClipboard=()=>throw new InvalidOperationException("Unexpected untyped fallback"),
+            WriteClipboard=_=>throw new InvalidOperationException("Unexpected untyped fallback")
+        },null);
+        var op=PathArt(panel);Configure(op,PathGeometrySource.Svg);panel.Inspector.Select(op);
+        string expected=panel.CaptureJson(treatment);
+        Choose(treatment?6:2);
+        Assert.Equal(expected,clipboard);
+        op.Treatment.Value=TypesetOperation.Preset(3);
+        if(!treatment){op.Text.Value="Changed";op.Source.Value=PathGeometrySource.Typography;}
+        Choose(treatment?7:3);
+        Assert.Equal(expected,panel.CaptureJson(treatment));
+        Assert.Equal(2,requested.Count);
+        Assert.Same(requested[0],requested[1]);
+        Assert.Equal(treatment?"application/vnd.newage.palette+json":"application/vnd.newage.operation-preset+json",requested[0].Name);
+        Assert.Equal(new[]{"application/json","text/plain"},requested[0].ReadFallbacks);
+        Assert.Equal(new[]{"application/json","text/plain"},requested[0].OfferAliases);
+
+        void Choose(int index)
+        {
+            panel.ShowJsonActions(treatment);
+            var plan=Assert.Single(panel.Host.Layout.Suggest((480,600)));panel.Host.Layout.Arrange(plan,(0,0));
+            using var bmp=new SKBitmap(480,600);using var canvas=new SKCanvas(bmp);panel.Host.OnDraw(canvas);
+            panel.JsonPopup.KeyDown(KeyCode.Home,false,false);
+            for(int i=0;i<index;i++)panel.JsonPopup.KeyDown(KeyCode.Down,false,false);
+            panel.JsonPopup.KeyDown(KeyCode.Space,false,false);
+        }
+    }
+
+    [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public void PopupPlainClipboardAndFileRoundTripThroughActions(bool conventional)

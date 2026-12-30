@@ -159,3 +159,5 @@ No field names, format names, versions, codecs or parameter contracts changed.
 Core NewLib's `PaletteJson.Capture` still offers its conventional serialization;
 a headless consumer that references JWCEssentials can format that result with
 `JsonFormatting.Compact` when desired, without giving NewLib a new dependency.
+
+Palette and operation preset clipboard descriptors are owned by ImageLab. CrystalCatalyst transports the same published MIME identities, with explicit generic JSON and plain-text fallbacks; no JSON schema or file format changed.
