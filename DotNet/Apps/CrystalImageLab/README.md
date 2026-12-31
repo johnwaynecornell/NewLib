@@ -351,3 +351,20 @@ paste incompatible JSON and confirm no partial mutation or Apply. Use the
 visible Palette browser as before. Try selecting and closing a different
 document via its header, including cancel/confirm discard for unsaved artwork.
 Switch document or close the app while a context is open.
+
+### File browsing
+
+Use **Browse** next to the Open and Save PNG path fields, on the SVG page, or in
+a palette/operation preset JSON file dialog. The embedded CrystalFilePicker
+uses accepted directory navigation, a hideable lazy directory tree, contents,
+history, editable paths and filenames. The direct path workflow remains
+available. Browse selection feeds the same image/SVG/JSON import and export
+functions; selection alone does not create a file. Save browsing refuses an
+existing destination, and the execution-time protected write remains in place.
+PNG and JSON save browsing supply a default extension where none is entered.
+SVG browsing filters SVG files; JSON browsing filters JSON files. Image import
+allows any filename for the existing decoder to validate. Dismiss with Cancel
+or Escape; changing documents or closing ImageLab withdraws the picker.
+For smoke, exercise each Browse button, cancel, navigate to a missing location,
+restore the hidden tree, then select both an eligible and ineligible file and
+verify that existing PNG/JSON destinations remain protected.

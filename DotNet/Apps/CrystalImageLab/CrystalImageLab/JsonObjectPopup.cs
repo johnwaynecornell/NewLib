@@ -4,6 +4,7 @@ using CrystalCatalystLibrary.net;
 using CrystalLayout;
 using CrystalSkia.net;
 using NewLib;
+using JWCEssentials.net.FileSystems;
 using NewLib_Crystal;
 using SkiaSharp;
 
@@ -25,8 +26,9 @@ internal sealed class JsonObjectPopup : ICrystalSkia, ICrystalInteractionTarget,
     private readonly Dictionary<ICrystalListSelectable,Action> actions=new();
     private readonly CrystalTextEditor path;
     private readonly CrystalLayoutHost fileHost;
-    private readonly CrystalText fileLabel;
-    private readonly CrystalButton fileButton;
+    private readonly CrystalText fileLabel, browseLabel;
+    private readonly CrystalButton fileButton, browseButton;
+    private readonly Action<FilePickerMode,string,Action<string>>? browse;
     private Action? chosen;
     private Action<string>? fileAction;
     private string title="";
@@ -38,9 +40,9 @@ internal sealed class JsonObjectPopup : ICrystalSkia, ICrystalInteractionTarget,
     public event Action? LayoutChanged;
     public event Action? RedrawRequested;
 
-    internal JsonObjectPopup(AnsiSkiaRenderer renderer,Func<CrystalTextEditor> createEditor)
+    internal JsonObjectPopup(AnsiSkiaRenderer renderer,Func<CrystalTextEditor> createEditor, Action<FilePickerMode,string,Action<string>>? browse = null)
     {
-        this.renderer=renderer;
+        this.renderer=renderer;this.browse=browse;
         list=new(rows){Selection=selection,Style=CrystalListStyle.Default with{Background=Ion.Graphite,Border=Ion.Cyan,Current=Ion.Cyan,Hover=Ion.Border}};
         selection.SelectionChanged+=()=>chosen=selection.Selections.FirstOrDefault() is {} item?actions[item]:null;
         list.RedrawRequested+=Redraw;
@@ -48,6 +50,8 @@ internal sealed class JsonObjectPopup : ICrystalSkia, ICrystalInteractionTarget,
         fileLabel=new("Open",renderer);
         fileButton=new(fileLabel){Style=Ion.Button};
         fileButton.Activated+=_=>SubmitFile();
+        browseLabel=new("Browse",renderer);browseButton=new(browseLabel){Style=Ion.Button};
+        browseButton.Activated+=_=>BrowseFile();
         var pathLayout=new LayoutParticipant((o,s,_)=>[new(o,s,"JSON path")],
             (p,at)=>path.Bounds=new(at.X,at.Y,p.Size.Width,p.Size.Height));
         fileHost=new(new LayoutParticipant((o,s,orientation)=>
@@ -55,11 +59,12 @@ internal sealed class JsonObjectPopup : ICrystalSkia, ICrystalInteractionTarget,
             var slots=new List<LayoutSlot>();
             float h=Math.Min(36,s.Height/2);
             if(pathLayout.Suggest((s.Width,h)).FirstOrDefault() is {} p)slots.Add(new(p,(0,0)));
-            if(fileButton.Layout.Suggest((s.Width,h)).FirstOrDefault() is {} b)slots.Add(new(b,(0,h+2)));
+            if(fileButton.Layout.Suggest((s.Width*.5f,h)).FirstOrDefault() is {} b)slots.Add(new(b,(0,h+2)));
+            if(browseButton.Layout.Suggest((s.Width*.5f,h)).FirstOrDefault() is {} browsePlan)slots.Add(new(browsePlan,(s.Width*.5f,h+2)));
             return [new(o,s,"JSON file",orientation,slots)];
         },(p,at)=>{foreach(var slot in p.Children)slot.Proposition.Participant.Arrange(slot.Proposition,
             (at.X+slot.Offset.X,at.Y+slot.Offset.Y));})){Background=Ion.Graphite,Padding=new(5,5)};
-        fileHost.Bind(pathLayout,path.OnDraw,path,path);fileHost.Bind(fileButton);
+        fileHost.Bind(pathLayout,path.OnDraw,path,path);fileHost.Bind(fileButton);fileHost.Bind(browseButton);
         fileHost.RedrawRequested+=Redraw;
         popup.Closed+=_=>{chosen=null;fileAction=null;LayoutChanged?.Invoke();Redraw();};
         Layout=new LayoutParticipant((o,s,_)=>[new(o,s,"Object actions popup")],
@@ -111,6 +116,7 @@ internal sealed class JsonObjectPopup : ICrystalSkia, ICrystalInteractionTarget,
         if(!Visible||fileMode||chosen is not {} action)return;
         popup.Accept();action();
     }
+    internal void BrowseFile() { if(Visible && fileMode && fileAction is {} action) browse?.Invoke(fileLabel.Text=="Save"?FilePickerMode.Save:FilePickerMode.Open,path.Text,action); }
     internal void SubmitFile()
     {
         if(!Visible||!fileMode||fileAction is not {} action)return;
@@ -178,6 +184,6 @@ internal sealed class JsonObjectPopup : ICrystalSkia, ICrystalInteractionTarget,
     public void Dispose()
     {
         Cancel();list.RedrawRequested-=Redraw;fileHost.RedrawRequested-=Redraw;
-        list.Dispose();fileHost.Dispose();path.Dispose();fileButton.Dispose();fileLabel.Dispose();
+        list.Dispose();fileHost.Dispose();path.Dispose();fileButton.Dispose();fileLabel.Dispose();browseButton.Dispose();browseLabel.Dispose();
     }
 }
