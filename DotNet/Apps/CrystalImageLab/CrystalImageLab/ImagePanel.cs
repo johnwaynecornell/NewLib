@@ -355,7 +355,7 @@ internal sealed class ImagePanel : ICrystalPanel
     {
         if (disposed || closePrompt || IsImporting || paths.Count == 0) return;
         importedCount = 0; importErrors.Clear(); discardImport = false;
-        browseOpenLabel.Text = "Cancel import";
+        browseOpenLabel.Text = "Cancel";
         foreach (var path in paths) importQueue.Enqueue(path);
         StartNextImport();
     }
@@ -393,8 +393,9 @@ internal sealed class ImagePanel : ICrystalPanel
         else
         {
             browseOpenLabel.Text = "Browse";
+            foreach (var error in importErrors) Console.Error.WriteLine("Image import: " + error);
             Report($"Imported {importedCount} image(s)." +
-                (importErrors.Count == 0 ? "" : " Failed: " + string.Join(" · ", importErrors)), importErrors.Count != 0);
+                (importErrors.Count == 0 ? "" : $" {importErrors.Count} failed: " + string.Join(" · ", importErrors)), importErrors.Count != 0);
         }
     }
 

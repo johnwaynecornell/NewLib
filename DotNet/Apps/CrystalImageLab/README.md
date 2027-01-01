@@ -362,8 +362,8 @@ available. Browse selection feeds the same image/SVG/JSON import and export
 functions; selection alone does not create a file. Save browsing refuses an
 existing destination, and the execution-time protected write remains in place.
 PNG and JSON save browsing supply a default extension where none is entered.
-SVG browsing filters SVG files; JSON browsing filters JSON files. Image import
-allows any filename for the existing decoder to validate. Dismiss with Cancel
+SVG browsing filters SVG files; JSON browsing filters JSON files. Image Browse filters common image extensions; direct path entry still
+allows the existing decoder to validate any filename. Dismiss with Cancel
 or Escape; changing documents or closing ImageLab withdraws the picker.
 For smoke, exercise each Browse button, cancel, navigate to a missing location,
 restore the hidden tree, then select both an eligible and ineligible file and
@@ -378,7 +378,7 @@ Acceptance imports in contents display order, one independent background
 decode at a time, using the existing orientation-normalized floating-point
 image acquisition. Successful decodes become independent document tabs;
 failures are reported by filename and do not discard successful imports or
-existing documents. The Browse action becomes Cancel import during decoding;
+existing documents. The Browse action becomes Cancel during decoding;
 it discards uncompleted work (an in-flight codec call is allowed to finish).
 Closing likewise prevents publication of pending imports. The direct image
 path workflow remains single-file. PNG export, SVG and semantic JSON

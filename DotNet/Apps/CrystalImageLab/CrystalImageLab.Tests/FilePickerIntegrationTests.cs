@@ -36,6 +36,28 @@ public sealed class FilePickerIntegrationTests
     }
 
     [Fact]
+    public void CancelImportDiscardsPendingDecodesWithoutPublishingTabs()
+    {
+        string directory = Directory.CreateTempSubdirectory("imagelab-import-cancel-").FullName;
+        try
+        {
+            using var panel = new ImagePanel(new CrystalPanelServices(), null);
+            string path = Path.Combine(directory, "image.png");
+            using (var bitmap = new SKBitmap(8, 6))
+            using (var image = SKImage.FromBitmap(bitmap))
+            using (var data = image.Encode(SKEncodedImageFormat.Png, 100))
+            using (var stream = File.Create(path)) data.SaveTo(stream);
+            panel.BeginImport([path, path]);
+            // Completion is published by AfterIdle, so cancellation is deterministic
+            // without requiring an interruptible decoder or a timing-sensitive delay.
+            panel.BrowseImage();
+            Assert.True(SpinWait.SpinUntil(() => { panel.AfterIdle(); return !panel.IsImporting; }, TimeSpan.FromSeconds(30)));
+            Assert.Empty(panel.Documents);
+        }
+        finally { Directory.Delete(directory, true); }
+    }
+
+    [Fact]
     public void BrowseFeedsExistingImportExportAndJsonPolicies()
     {
         string directory = Directory.CreateTempSubdirectory("imagelab-picker-").FullName;
