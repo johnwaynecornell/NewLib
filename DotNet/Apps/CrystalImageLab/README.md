@@ -368,3 +368,25 @@ or Escape; changing documents or closing ImageLab withdraws the picker.
 For smoke, exercise each Browse button, cancel, navigate to a missing location,
 restore the hidden tree, then select both an eligible and ineligible file and
 verify that existing PNG/JSON destinations remain protected.
+
+### Import multiple images
+
+The image Browse action opens a multiple-file picker with common image
+extensions. Inspect rows separately from checked choices; checkbox, Space,
+Select all, Clear choices and filename-entry toggling are supported.
+Acceptance imports in contents display order, one independent background
+decode at a time, using the existing orientation-normalized floating-point
+image acquisition. Successful decodes become independent document tabs;
+failures are reported by filename and do not discard successful imports or
+existing documents. The Browse action becomes Cancel import during decoding;
+it discards uncompleted work (an in-flight codec call is allowed to finish).
+Closing likewise prevents publication of pending imports. The direct image
+path workflow remains single-file. PNG export, SVG and semantic JSON
+browsing remain single-selection, with existing overwrite and validation
+policies.
+
+Smoke on Wayland and Windows: choose several image files plus an invalid
+image with a supported extension, accept, and check order, dimensions,
+retained existing tabs and error feedback. Cancel a subsequent import and
+close during pending decoding. Verify single PNG export and JSON/SVG import
+still follow their established validation.

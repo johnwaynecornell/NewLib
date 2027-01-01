@@ -9,6 +9,33 @@ namespace CrystalImageLab.Tests;
 public sealed class FilePickerIntegrationTests
 {
     [Fact]
+    public void MultipleImportPublishesSuccessfulImagesInOrderAndKeepsExistingDocuments()
+    {
+        string directory = Directory.CreateTempSubdirectory("imagelab-import-").FullName;
+        try
+        {
+            using var panel = new ImagePanel(new CrystalPanelServices(), null);
+            string Make(string name)
+            {
+                string path = Path.Combine(directory, name);
+                using var bitmap = new SKBitmap(8, 6);
+                using var image = SKImage.FromBitmap(bitmap);
+                using var data = image.Encode(SKEncodedImageFormat.Png, 100);
+                using var stream = File.Create(path);
+                data.SaveTo(stream);
+                return path;
+            }
+            var a = Make("a.png"); var b = Make("b.png"); var c = Make("c.png");
+            string bad = Path.Combine(directory, "bad.png"); File.WriteAllText(bad, "not an image");
+            Assert.True(panel.OpenPath(a));
+            panel.BeginImport([c, bad, b]);
+            Assert.True(SpinWait.SpinUntil(() => { panel.AfterIdle(); return !panel.IsImporting; }, TimeSpan.FromSeconds(30)));
+            Assert.Equal(new[] { a, c, b }, panel.Documents.Select(d => d.SourcePath));
+        }
+        finally { Directory.Delete(directory, true); }
+    }
+
+    [Fact]
     public void BrowseFeedsExistingImportExportAndJsonPolicies()
     {
         string directory = Directory.CreateTempSubdirectory("imagelab-picker-").FullName;
@@ -21,7 +48,13 @@ public sealed class FilePickerIntegrationTests
             using(var data = image.Encode(SKEncodedImageFormat.Png,100))
             using(var stream = File.Create(input)) data.SaveTo(stream);
             panel.BrowseImage();
-            Select(input);
+            var importPicker = Prepare(input);
+            importPicker.CommitFilename();
+            Wait(() => !importPicker.IsBusy);
+            Assert.Single(importPicker.SelectedEntries);
+            importPicker.Accept();
+            Wait(() => !panel.FilePicker.Visible);
+            Wait(() => { panel.AfterIdle(); return !panel.IsImporting; });
             Assert.Single(panel.Documents);
             string output = Path.Combine(directory,"result.png");
             panel.BrowseExport();
