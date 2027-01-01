@@ -1,0 +1,81 @@
+using CrystalImageLab.Operations;
+using CrystalSkia.net;
+using NewLib;
+using SkiaSharp;
+using Xunit;
+
+namespace CrystalImageLab.Tests;
+
+public sealed class FilePickerIntegrationTests
+{
+    [Fact]
+    public void BrowseFeedsExistingImportExportAndJsonPolicies()
+    {
+        string directory = Directory.CreateTempSubdirectory("imagelab-picker-").FullName;
+        try
+        {
+            using var panel = new ImagePanel(new CrystalPanelServices(),null);
+            string input = Path.Combine(directory,"雪 image.png");
+            using(var bitmap = new SKBitmap(12,10))
+            using(var image = SKImage.FromBitmap(bitmap))
+            using(var data = image.Encode(SKEncodedImageFormat.Png,100))
+            using(var stream = File.Create(input)) data.SaveTo(stream);
+            panel.BrowseImage();
+            Select(input);
+            Assert.Single(panel.Documents);
+            string output = Path.Combine(directory,"result.png");
+            panel.BrowseExport();
+            Select(output);
+            Assert.True(File.Exists(output));
+            byte[] original = File.ReadAllBytes(output);
+            panel.BrowseExport();
+            var existing = Prepare(output);
+            existing.Accept();
+            Wait(() => !existing.IsBusy);
+            Assert.True(panel.FilePicker.Visible);
+            Assert.Equal(original,File.ReadAllBytes(output));
+            panel.FilePicker.Cancel();
+
+            var op=panel.Inspector.Operations.OfType<TypesetOperation>().Single();
+            panel.Inspector.Select(op);
+            var svg = Path.Combine(directory,"shape.svg");
+            File.WriteAllText(svg,"<svg viewBox='0 0 10 10'><circle cx='5' cy='5' r='4'/></svg>");
+            panel.Inspector.BrowseSvg(); Select(svg);
+            Assert.Contains("<circle",op.SvgSource.Value);
+            string acceptedSvg = op.SvgSource.Value;
+            var badSvg = Path.Combine(directory,"bad.svg"); File.WriteAllText(badSvg,"<invalid>");
+            panel.Inspector.BrowseSvg(); Select(badSvg);
+            Assert.Equal(acceptedSvg,op.SvgSource.Value);
+            var palette=Path.Combine(directory,"palette.json");
+            string expected=panel.CaptureJson(true);
+            panel.JsonPopup.ShowFile("Save palette","Save",path=>SemanticJsonFile.Save(path,panel.CaptureJson(true)));
+            panel.JsonPopup.BrowseFile(); Select(palette);
+            Assert.Equal(expected,SemanticJsonFile.Read(palette));
+            op.Treatment.Value=TypesetOperation.Preset(2);
+            panel.JsonPopup.ShowFile("Load palette","Load",path=>panel.RestoreJson(true,SemanticJsonFile.Read(path),"Loaded"));
+            panel.JsonPopup.BrowseFile(); Select(palette);
+            Assert.Equal(expected,panel.CaptureJson(true));
+
+            CrystalFilePicker Prepare(string path)
+            {
+                var picker=Assert.IsType<CrystalFilePicker>(panel.FilePicker.Picker);
+                var plan=Assert.Single(panel.Host.Layout.Suggest((900,700)));panel.Host.Layout.Arrange(plan,(0,0));
+                using(var surface=new SKBitmap(900,700)) using(var canvas=new SKCanvas(surface)) panel.Host.OnDraw(canvas);
+                picker.Navigate(directory);
+                Wait(()=>!picker.IsBusy);
+                picker.Filename=path;
+                return picker;
+            }
+            void Select(string path)
+            {
+                var picker=Prepare(path);picker.Accept();
+                Wait(()=>!panel.FilePicker.Visible);
+            }
+            void Wait(Func<bool> condition) => Assert.True(SpinWait.SpinUntil(()=>
+            {
+                panel.FilePicker.Picker?.Poll();return condition();
+            },TimeSpan.FromSeconds(10)));
+        }
+        finally { Directory.Delete(directory,true); }
+    }
+}

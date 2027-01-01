@@ -2,6 +2,7 @@ using NewLib_Crystal;
 using System.Drawing;
 using System.Text;
 using JWCEssentials.net;
+using JWCEssentials.net.FileSystems;
 using CrystalCatalystLibrary.net;
 using CrystalLayout;
 using CrystalSkia.net;
@@ -15,7 +16,9 @@ internal sealed class ImagePanel : ICrystalPanel
     private readonly AnsiSkiaRenderer renderer = new() { FontFamily = Ion.Family, FontSize = 15 };
     private readonly CrystalTextEditor input, output;
     private readonly CrystalText openLabel, saveLabel, discardLabel, keepLabel;
-    private readonly CrystalButton open, save, discard, keep;
+    private readonly CrystalButton open, save, discard, keep, browseOpen, browseSave;
+    private readonly CrystalText browseOpenLabel, browseSaveLabel;
+    private readonly FilePickerOverlay filePicker;
     internal OperationInspector Inspector { get; }
     private DocumentTab? pendingDiscard;
     private readonly ProcessingWorker processing;
@@ -25,6 +28,7 @@ internal sealed class ImagePanel : ICrystalPanel
     private readonly JsonObjectPopup jsonPopup;
     private readonly CrystalPanelServices services;
     internal JsonObjectPopup JsonPopup=>jsonPopup;
+    internal FilePickerOverlay FilePicker=>filePicker;
     internal SvgSpecimenPopup SpecimenPopup => svgSpecimens;
     private readonly IonOrbit orbit = new();
     private readonly Action? requestClose;
@@ -63,13 +67,19 @@ internal sealed class ImagePanel : ICrystalPanel
         requestClose = services.RequestClose;
         palette = new(renderer, CrystalListStyle.Default with { Background = Ion.Graphite, Border = Ion.Cyan, Current = Ion.Cyan, Hover = Ion.Border }, Ion.Foreground);
         svgSpecimens=new(renderer,CrystalListStyle.Default with { Background=Ion.Graphite,Border=Ion.Cyan,Current=Ion.Cyan,Hover=Ion.Border },Ion.Foreground);
-        jsonPopup=new(renderer,()=>CreateEditor(services));
+        filePicker = new(renderer, services);
+        jsonPopup=new(renderer,()=>CreateEditor(services), (mode, path, accept) =>
+            Browse(new(mode, [".json"], ".json"), path, accept));
         input = CreateEditor(services);
         output = CreateEditor(services);
         openLabel = new("Open", renderer);
         saveLabel = new("Save PNG", renderer);
         open = CreateButton(openLabel, Open);
         save = CreateButton(saveLabel, Save);
+        browseOpenLabel = new("Browse", renderer); browseSaveLabel = new("Browse", renderer);
+        browseOpen = CreateButton(browseOpenLabel, BrowseImage);
+        browseSave = CreateButton(browseSaveLabel, BrowseExport);
+        browseSave.Enabled = false;
         save.Enabled = false;
         discardLabel = new("Discard", renderer);
         keepLabel = new("Keep", renderer);
@@ -83,7 +93,7 @@ internal sealed class ImagePanel : ICrystalPanel
                 ("interpolate", "secondary") => ParameterEditorKind.ActiveDocument,
                 _ => null
             }, callback=>{svgSpecimens.Cancel();jsonPopup.Cancel();palette.Show(callback);}, palette.Cancel,
-            callback=>{palette.Cancel();jsonPopup.Cancel();svgSpecimens.Show(callback);},svgSpecimens.Cancel,ShowJsonActions,jsonPopup.Cancel);
+            callback=>{palette.Cancel();jsonPopup.Cancel();svgSpecimens.Show(callback);},svgSpecimens.Cancel,ShowJsonActions,jsonPopup.Cancel, (path, accept) => Browse(new(FilePickerMode.Open, [".svg"]), path, accept));
         Inspector.TreatmentEditor.Host.ContextMenuProvider = PaletteContext;
         header = Fill("Title", r => headerArea = r);
         inputLayout = Fill("Input path", r => input.Bounds = r);
@@ -108,6 +118,8 @@ internal sealed class ImagePanel : ICrystalPanel
         Host.Bind(outputLayout, output.OnDraw, output, output);
         Host.Bind(open);
         Host.Bind(save);
+        Host.Bind(browseOpen); Host.Bind(browseSave);
+        Host.Bind(filePicker.Layout,filePicker.OnDraw,filePicker,filePicker);
         Host.Bind(Inspector.Host);
         Host.Bind(tabs.Host);
         Host.Bind(discard);
@@ -273,8 +285,8 @@ internal sealed class ImagePanel : ICrystalPanel
         float y = 0;
         Add(header, 0, y, size.Width, headerHeight);
         y += headerHeight;
-        Row(inputLayout, open.Layout);
-        Row(outputLayout, save.Layout);
+        Row(inputLayout, open.Layout, browseOpen.Layout);
+        Row(outputLayout, save.Layout, browseSave.Layout);
         Add(Inspector.Host.Layout, 0, y, inspectorWidth, sideTypeset?Math.Min(remainder,Inspector.PreferredHeight(inspectorWidth)):inspectorHeight);
         if(!sideTypeset)y += inspectorHeight;
         // Always arrange the tab host, including a zero-size body, so offscreen headers withdraw.
@@ -292,14 +304,17 @@ internal sealed class ImagePanel : ICrystalPanel
         if (palette.Visible) Add(palette.Layout, 0, 0, size.Width, size.Height);
         if(svgSpecimens.Visible)Add(svgSpecimens.Layout,0,0,size.Width,size.Height);
         if(jsonPopup.Visible)Add(jsonPopup.Layout,0,0,size.Width,size.Height);
+        if(filePicker.Visible)Add(filePicker.Layout,0,0,size.Width,size.Height);
         yield return new(owner, size, "CrystalImageLab", orientation, slots);
 
-        void Row(ILayoutParticipant field, ILayoutParticipant button)
+        void Row(ILayoutParticipant field, ILayoutParticipant button, ILayoutParticipant browse)
         {
-            float buttonWidth = Math.Min(120, size.Width / 2);
+            float buttonWidth = Math.Min(120, size.Width / 3);
+            float browseWidth = Math.Min(78, size.Width / 4);
             float gap = Math.Min(8, size.Width / 10);
             float height = Math.Max(0, rowHeight - Math.Min(4, rowHeight / 4));
-            Add(field, 0, y, Math.Max(0, size.Width - buttonWidth - gap), height);
+            Add(field, 0, y, Math.Max(0, size.Width - buttonWidth - browseWidth - 2*gap), height);
+            Add(browse, size.Width-buttonWidth-browseWidth-gap, y, browseWidth, height);
             Add(button, size.Width - buttonWidth, y, buttonWidth, height);
             y += rowHeight;
         }
@@ -316,6 +331,16 @@ internal sealed class ImagePanel : ICrystalPanel
     {
         foreach (var slot in plan.Children)
             new LayoutPlacement(slot.Proposition, (at.X + slot.Offset.X, at.Y + slot.Offset.Y)).Arrange();
+    }
+
+    internal void BrowseImage() => Browse(new(FilePickerMode.Open), input.Text, path => { input.Text = path; Open(); });
+    internal void BrowseExport() { if (SelectedDocument is not null) Browse(new(FilePickerMode.Save, [".png"], ".png"), output.Text, path => ExportSelected(path)); }
+    private void Browse(FileSelectionOptions options,string path,Action<string> accept)
+    {
+        if(closePrompt)return;
+        palette.Cancel();svgSpecimens.Cancel();jsonPopup.Cancel();
+        filePicker.Show(options,path,accept);
+        Host.InvalidateLayout();RedrawRequested?.Invoke();
     }
 
     private void Open() => OpenPath(input.Text.Trim());
@@ -374,6 +399,7 @@ internal sealed class ImagePanel : ICrystalPanel
         if (palette.Visible) Host.FocusChild(palette);
         if(svgSpecimens.Visible)Host.FocusChild(svgSpecimens);
         if(jsonPopup.Visible)Host.FocusChild(jsonPopup);
+        if(filePicker.Visible)Host.FocusChild(filePicker);
         if(processing.IsBusy) SchedulePreview();
         if (!processing.TryTake(out var completion)) { SchedulePreview(); return; }
         processingLabel = null;
@@ -472,7 +498,7 @@ internal sealed class ImagePanel : ICrystalPanel
     public bool OnCloseRequested()
     {
         if (disposed) return true;
-        palette.Cancel();svgSpecimens.Cancel();jsonPopup.Cancel();
+        palette.Cancel();svgSpecimens.Cancel();jsonPopup.Cancel();filePicker.Cancel();
         if (closeAuthorized) return !processing.IsBusy;
         if (!processing.IsBusy && !Documents.Any(d => d.IsModified)) return true;
         if (!closePrompt)
@@ -550,14 +576,14 @@ internal sealed class ImagePanel : ICrystalPanel
 
     private void SelectedChanged()
     {
-        palette.Cancel();svgSpecimens.Cancel();jsonPopup.Cancel();
+        palette.Cancel();svgSpecimens.Cancel();jsonPopup.Cancel();filePicker.Cancel();
         Inspector.SetTypesetDiagnostics(null);
         ClearPreview(); previewRequested=previewDesired=null;
         CancelDiscard();
         if (previousDocument is { } old) old.ExportPath = output.Text;
         previousDocument = SelectedDocument;
         output.Text = previousDocument?.ExportPath ?? "";
-        save.Enabled = previousDocument is not null;
+        save.Enabled = browseSave.Enabled = previousDocument is not null;
         UpdateInspector();
         ShowStatus(previousDocument is null ? "Open an image to begin." : "Selected " + previousDocument.Title);
     }
@@ -633,6 +659,20 @@ internal sealed class ImagePanel : ICrystalPanel
 
     public bool Handle(CrystalPanelKey key)
     {
+        if(filePicker.Visible)
+        {
+            if(!key.OtherModifiers)
+            {
+                int pickerCode = (int)key.Key;
+                bool printableKey = !OperatingSystem.IsWindows() && (pickerCode & unchecked((int)0xff000000)) == 0x01000000;
+                if(printableKey) pickerCode &= 0x00ffffff;
+                if(filePicker.TextFocused && !key.Control && (printableKey || (OperatingSystem.IsWindows() ? pickerCode < 0xfe00 : pickerCode <= 0xff)) &&
+                    Rune.TryCreate(pickerCode, out var printable) && !Rune.IsControl(printable))
+                    filePicker.TextInput(printable.ToString());
+                else filePicker.KeyDown(key.Key,key.Shift,key.Control);
+            }
+            return true;
+        }
         if(jsonPopup.Visible){if(!key.OtherModifiers){jsonPopup.SetFocus(true);jsonPopup.KeyDown(key.Key,key.Shift,key.Control);}return true;}
         if(svgSpecimens.Visible){if(!key.OtherModifiers){svgSpecimens.SetFocus(true);svgSpecimens.KeyDown(key.Key,key.Shift,key.Control);}return true;}
         if (palette.Visible) { if (!key.OtherModifiers) { palette.SetFocus(true); palette.KeyDown(key.Key, key.Shift, key.Control); } return true; }
@@ -668,7 +708,8 @@ internal sealed class ImagePanel : ICrystalPanel
         processing.Dispose();
         ClearPreview();
         Host.Dispose();
-        palette.Dispose();svgSpecimens.Dispose();jsonPopup.Dispose();
+        palette.Dispose();svgSpecimens.Dispose();jsonPopup.Dispose();filePicker.Dispose();
+        browseOpen.Dispose();browseSave.Dispose();browseOpenLabel.Dispose();browseSaveLabel.Dispose();
         orbit.Dispose();
         Inspector.Dispose();
         discard.Dispose();

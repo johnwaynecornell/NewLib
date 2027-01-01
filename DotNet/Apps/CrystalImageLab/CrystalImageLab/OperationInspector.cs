@@ -28,10 +28,10 @@ internal sealed class OperationInspector : IDisposable
     private readonly CrystalButton paletteActions,presetActions;
     private readonly Action closeJson;
     private bool restoring;
-    private readonly CrystalButton useTypography,useSvg,specimens,loadSvg,toggleMarkup,revertMarkup,paletteIdentity;
+    private readonly CrystalButton useTypography,useSvg,specimens,loadSvg,browseSvg,toggleMarkup,revertMarkup,paletteIdentity;
     private readonly CrystalTextEditor svgFile;
-    private readonly LayoutParticipant svgFileLayout,svgFileLabel;
-    private RectangleF svgFileLabelBounds;
+    private readonly LayoutParticipant svgFileLayout;
+    private readonly Action<string,Action<string>>? browseSvgPath;
     private bool markupExpanded;
     private readonly Action<Action<string>> showSpecimens;
     private readonly Action closeSpecimens;
@@ -45,6 +45,7 @@ internal sealed class OperationInspector : IDisposable
         Host.InvalidateLayout();Update();
     }
     internal void ActivateSource(PathGeometrySource source){PathArt.Source.Value=source;Host.InvalidateLayout();Update();}
+    internal void BrowseSvg() => browseSvgPath?.Invoke(svgFile.Text,p=>{svgFile.Text=p;ImportSvg(p);});
     internal bool ImportSvg(string file)
     {
         try
@@ -123,9 +124,10 @@ internal sealed class OperationInspector : IDisposable
     internal void CaptureActive(string id) => editors[Selected].Single(e => e.Parameter.Id == id).CaptureActive();
 
     internal OperationInspector(AnsiSkiaRenderer renderer, Func<CrystalTextEditor> createEditor, Action applyOperation, Action redraw,
-        Func<ImageOperation, IParameter, ParameterEditorKind?>? presentationOverride = null, Action<Action<rgba_f>>? showPalette = null, Action? closePalette = null, Action<Action<string>>? showSpecimens = null, Action? closeSpecimens = null, Action<bool>? showJson = null, Action? closeJson = null)
+        Func<ImageOperation, IParameter, ParameterEditorKind?>? presentationOverride = null, Action<Action<rgba_f>>? showPalette = null, Action? closePalette = null, Action<Action<string>>? showSpecimens = null, Action? closeSpecimens = null, Action<bool>? showJson = null, Action? closeJson = null, Action<string,Action<string>>? browseSvgPath = null)
     {
         this.renderer = renderer;
+        this.browseSvgPath = browseSvgPath;
         this.redraw = redraw;
         this.showPalette = showPalette ?? (_ => { });
         this.closePalette = closePalette ?? (() => { });
@@ -205,11 +207,10 @@ internal sealed class OperationInspector : IDisposable
         useSvg=Button("Use SVG",()=>ActivateSource(PathGeometrySource.Svg));
         specimens=Button("Specimens ▸",ShowSpecimens);
         svgFile=createEditor();svgFile.Padding=new(5,1);
-        svgFileLabel=Fill("SVG file label",r=>svgFileLabelBounds=r);
-        Host.Bind(svgFileLabel,c=>DrawText(c,svgFileLabelBounds,"SVG path",Ion.Foreground));
         svgFileLayout=Fill("SVG file path",r=>svgFile.Bounds=r);
         Host.Bind(svgFileLayout,svgFile.OnDraw,svgFile,svgFile);
         loadSvg=Button("Load SVG",()=>ImportSvg(svgFile.Text));
+        browseSvg=Button("Browse",BrowseSvg);
         toggleMarkup=Button("Edit SVG ▸",ToggleMarkup);
         revertMarkup=Button("Revert draft",RevertMarkup);
         paletteIdentity=Button("Identity",()=>{var p=PathArt.ActivePaletteScale; p.Value=1; editors[PathArt].Single(e=>ReferenceEquals(e.Parameter,p)).Synchronize();});
@@ -565,7 +566,7 @@ internal sealed class OperationInspector : IDisposable
             else if(typesetPage==PathArtPage.Svg)
             {
                 Add(useSvg.Layout,0,y,w*.5f-2,row);Add(specimens.Layout,w*.5f,y,w*.5f-2,row);y+=row;
-                Add(svgFileLabel,4,y,w*.21f-4,row);Add(svgFileLayout,w*.21f,y,w*.52f-2,row);Add(loadSvg.Layout,w*.73f,y,w*.27f-2,row);y+=row;
+                Add(svgFileLayout,0,y,w*.47f-2,row);Add(browseSvg.Layout,w*.47f,y,w*.24f-2,row);Add(loadSvg.Layout,w*.71f,y,w*.29f-2,row);y+=row;
                 foreach(var editor in current.Where(e=>e.Parameter.Id!="svg-source")){AddEditor(editor,0,y,w);y+=row;}
                 Add(toggleMarkup.Layout,0,y,w*.6f-2,row);Add(revertMarkup.Layout,w*.6f,y,w*.4f-2,row);y+=row;
                 if(markupExpanded)
