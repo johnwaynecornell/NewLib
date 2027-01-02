@@ -44,6 +44,12 @@ internal sealed class FilePickerOverlay : ICrystalSkia, ICrystalInteractionTarge
     public CrystalCursor GetStandardCursor() => ResolveCursor()?.GetStandardCursor() ?? throw new NotSupportedException();
     public (PixData pix, int hot_x, int hot_y) GetCustomCursor() => ResolveCursor()?.GetCustomCursor() ?? throw new NotSupportedException();
     internal void Show(FileSelectionOptions options, string initialPath, Action<string> accept)
+        => ShowCore(options, initialPath, path => accept(path[0]));
+
+    internal void ShowMany(FileSelectionOptions options, string initialPath, Action<IReadOnlyList<string>> accept)
+        => ShowCore(options, initialPath, accept);
+
+    private void ShowCore(FileSelectionOptions options, string initialPath, Action<IReadOnlyList<string>> accept)
     {
         Cancel();
         string directory = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), filename = "";
@@ -61,13 +67,15 @@ internal sealed class FilePickerOverlay : ICrystalSkia, ICrystalInteractionTarge
         catch (Exception error) when (error is ArgumentException or IOException or NotSupportedException) { }
         var next = new CrystalFilePicker(renderer, directory, options, copyText: services.WriteClipboard, readText: services.ReadClipboard);
         picker = next;
-        next.SelectionAccepted += path => { popup.Accept(path); accept(path); };
+        if (options.AllowMultiple)
+            next.SelectionsAccepted += paths => { popup.Accept(); accept(paths); };
+        else next.SelectionAccepted += path => { popup.Accept(path); accept([path]); };
         next.Cancelled += Cancel;
         next.LayoutChanged += Changed;
         next.RedrawRequested += Redraw;
         next.CursorChanged += CursorUpdated;
         next.Bounds = new(0, 0, 720, 450);
-        next.Filename = filename;
+        next.Filename = options.AllowMultiple ? "" : filename;
         popup.Show(next, WindowBounds);
         Fit(); next.FocusFilename(); Changed();
     }
@@ -84,6 +92,8 @@ internal sealed class FilePickerOverlay : ICrystalSkia, ICrystalInteractionTarge
     public void OnDraw(SKCanvas canvas) { if (Visible) popup.OnDraw(canvas); }
     private PointF Absolute(PointF p) => new(p.X+bounds.X,p.Y+bounds.Y);
     public void PointerDown(PointF p, CrystalMouseButton button) => popup.PointerDown(Absolute(p),button);
+    public void PointerDown(PointF p, CrystalMouseButton button, bool shift, bool control) =>
+        popup.PointerDown(Absolute(p),button,shift,control);
     public void PointerMove(PointF p) => popup.PointerMove(Absolute(p));
     public void PointerUp(PointF p, CrystalMouseButton button) => popup.PointerUp(Absolute(p),button);
     public void SetFocus(bool focus) => popup.SetFocus(focus);

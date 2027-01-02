@@ -362,9 +362,33 @@ available. Browse selection feeds the same image/SVG/JSON import and export
 functions; selection alone does not create a file. Save browsing refuses an
 existing destination, and the execution-time protected write remains in place.
 PNG and JSON save browsing supply a default extension where none is entered.
-SVG browsing filters SVG files; JSON browsing filters JSON files. Image import
-allows any filename for the existing decoder to validate. Dismiss with Cancel
+SVG browsing filters SVG files; JSON browsing filters JSON files. Image Browse filters common image extensions; direct path entry still
+allows the existing decoder to validate any filename. Dismiss with Cancel
 or Escape; changing documents or closing ImageLab withdraws the picker.
 For smoke, exercise each Browse button, cancel, navigate to a missing location,
 restore the hidden tree, then select both an eligible and ineligible file and
 verify that existing PNG/JSON destinations remain protected.
+
+### Import multiple images
+
+The image Browse action opens a multiple-file picker with common image
+extensions. Inspect rows separately from checked choices; checkbox, Space,
+Select all, Clear choices and filename-entry toggling are supported. Ctrl-click
+toggles a row, Shift-click chooses an inclusive range, and Ctrl+Shift-click
+adds a range to the existing choices.
+Acceptance imports in contents display order, one independent background
+decode at a time, using the existing orientation-normalized floating-point
+image acquisition. Successful decodes become independent document tabs;
+failures are reported by filename and do not discard successful imports or
+existing documents. The Browse action becomes Cancel during decoding;
+it discards uncompleted work (an in-flight codec call is allowed to finish).
+Closing likewise prevents publication of pending imports. The direct image
+path workflow remains single-file. PNG export, SVG and semantic JSON
+browsing remain single-selection, with existing overwrite and validation
+policies.
+
+Smoke on Wayland and Windows: choose several image files plus an invalid
+image with a supported extension, accept, and check order, dimensions,
+retained existing tabs and error feedback. Cancel a subsequent import and
+close during pending decoding. Verify single PNG export and JSON/SVG import
+still follow their established validation.

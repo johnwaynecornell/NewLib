@@ -333,7 +333,85 @@ internal sealed class ImagePanel : ICrystalPanel
             new LayoutPlacement(slot.Proposition, (at.X + slot.Offset.X, at.Y + slot.Offset.Y)).Arrange();
     }
 
-    internal void BrowseImage() => Browse(new(FilePickerMode.Open), input.Text, path => { input.Text = path; Open(); });
+    // One independent decode at a time. Publication and tab ownership remain on the UI thread.
+    private readonly Queue<string> importQueue = new();
+    private readonly List<string> importErrors = [];
+    private Task<(ImageDocument? Document, string? Error)>? importWorker;
+    private int importedCount;
+    private bool discardImport;
+    internal bool IsImporting => importWorker is not null || importQueue.Count != 0;
+
+    internal void BrowseImage()
+    {
+        if (closePrompt) return;
+        if (IsImporting) { CancelImport(); ShowStatus("Import cancelled; completed documents retained."); return; }
+        palette.Cancel(); svgSpecimens.Cancel(); jsonPopup.Cancel();
+        filePicker.ShowMany(new(FilePickerMode.Open, [".png", ".jpg", ".jpeg", ".webp", ".bmp", ".gif", ".ico", ".avif", ".heic", ".heif", ".wbmp"])
+            { AllowMultiple = true }, input.Text, BeginImport);
+        Host.InvalidateLayout(); RedrawRequested?.Invoke();
+    }
+
+    internal void BeginImport(IReadOnlyList<string> paths)
+    {
+        if (disposed || closePrompt || IsImporting || paths.Count == 0) return;
+        importedCount = 0; importErrors.Clear(); discardImport = false;
+        browseOpenLabel.Text = "Cancel";
+        foreach (var path in paths) importQueue.Enqueue(path);
+        StartNextImport();
+    }
+
+    private void StartNextImport()
+    {
+        if (!importQueue.TryDequeue(out var path)) return;
+        ShowStatus("Importing " + Path.GetFileName(path) + "…");
+        importWorker = Task.Run<(ImageDocument?, string?)>(() =>
+        {
+            try { return (ImageDocument.Open(path), null); }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+            { return (null, $"{Path.GetFileName(path)}: {error.Message}"); }
+        });
+    }
+
+    private void PollImport()
+    {
+        if (importWorker is not { IsCompleted: true } worker) return;
+        importWorker = null;
+        if (discardImport)
+        {
+            _ = worker.Exception;
+            browseOpenLabel.Text = "Browse";
+            return;
+        }
+        if (worker.IsFaulted)
+            importErrors.Add(worker.Exception!.GetBaseException().Message);
+        else if (worker.Result.Document is { } document)
+        {
+            AddDocument(document); input.Text = document.SourcePath!; importedCount++;
+        }
+        else if (worker.Result.Error is { } error) importErrors.Add(error);
+        if (importQueue.Count != 0) StartNextImport();
+        else
+        {
+            browseOpenLabel.Text = "Browse";
+            foreach (var error in importErrors) Console.Error.WriteLine("Image import: " + error);
+            Report($"Imported {importedCount} image(s)." +
+                (importErrors.Count == 0 ? "" : $" {importErrors.Count} failed: " + string.Join(" · ", importErrors)), importErrors.Count != 0);
+        }
+    }
+
+    private void CancelImport()
+    {
+        importQueue.Clear();
+        discardImport = true;
+        // A synchronous codec call cannot be interrupted. Retain its identity until completion
+        // to avoid starting concurrent decodes. Closing discards the eventual managed result.
+        if (importWorker is { } worker && disposed)
+        {
+            _ = worker.ContinueWith(t => { _ = t.Exception; }, TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously);
+            importWorker = null;
+        }
+        if (importWorker is null) browseOpenLabel.Text = "Browse";
+    }
     internal void BrowseExport() { if (SelectedDocument is not null) Browse(new(FilePickerMode.Save, [".png"], ".png"), output.Text, path => ExportSelected(path)); }
     private void Browse(FileSelectionOptions options,string path,Action<string> accept)
     {
@@ -396,6 +474,7 @@ internal sealed class ImagePanel : ICrystalPanel
     public void AfterIdle()
     {
         if (disposed) return;
+        PollImport();
         if (palette.Visible) Host.FocusChild(palette);
         if(svgSpecimens.Visible)Host.FocusChild(svgSpecimens);
         if(jsonPopup.Visible)Host.FocusChild(jsonPopup);
@@ -499,6 +578,7 @@ internal sealed class ImagePanel : ICrystalPanel
     {
         if (disposed) return true;
         palette.Cancel();svgSpecimens.Cancel();jsonPopup.Cancel();filePicker.Cancel();
+        CancelImport();
         if (closeAuthorized) return !processing.IsBusy;
         if (!processing.IsBusy && !Documents.Any(d => d.IsModified)) return true;
         if (!closePrompt)
@@ -705,6 +785,7 @@ internal sealed class ImagePanel : ICrystalPanel
     {
         if (disposed) return;
         disposed = true;
+        CancelImport();
         processing.Dispose();
         ClearPreview();
         Host.Dispose();
