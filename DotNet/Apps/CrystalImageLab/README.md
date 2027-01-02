@@ -373,7 +373,9 @@ verify that existing PNG/JSON destinations remain protected.
 
 The image Browse action opens a multiple-file picker with common image
 extensions. Inspect rows separately from checked choices; checkbox, Space,
-Select all, Clear choices and filename-entry toggling are supported.
+Select all, Clear choices and filename-entry toggling are supported. Ctrl-click
+toggles a row, Shift-click chooses an inclusive range, and Ctrl+Shift-click
+adds a range to the existing choices.
 Acceptance imports in contents display order, one independent background
 decode at a time, using the existing orientation-normalized floating-point
 image acquisition. Successful decodes become independent document tabs;

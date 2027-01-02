@@ -92,6 +92,8 @@ internal sealed class FilePickerOverlay : ICrystalSkia, ICrystalInteractionTarge
     public void OnDraw(SKCanvas canvas) { if (Visible) popup.OnDraw(canvas); }
     private PointF Absolute(PointF p) => new(p.X+bounds.X,p.Y+bounds.Y);
     public void PointerDown(PointF p, CrystalMouseButton button) => popup.PointerDown(Absolute(p),button);
+    public void PointerDown(PointF p, CrystalMouseButton button, bool shift, bool control) =>
+        popup.PointerDown(Absolute(p),button,shift,control);
     public void PointerMove(PointF p) => popup.PointerMove(Absolute(p));
     public void PointerUp(PointF p, CrystalMouseButton button) => popup.PointerUp(Absolute(p),button);
     public void SetFocus(bool focus) => popup.SetFocus(focus);
